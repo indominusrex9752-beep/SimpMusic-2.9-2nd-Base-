@@ -165,6 +165,10 @@ dependencies {
     val debugImplementation = "debugImplementation"
     debugImplementation(libs.ui.tooling)
     implementation(libs.activity.compose)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.ui)
+    implementation(libs.foundation)
+    implementation(libs.runtime)
 
     // Custom Activity On Crash
     implementation(libs.customactivityoncrash)
