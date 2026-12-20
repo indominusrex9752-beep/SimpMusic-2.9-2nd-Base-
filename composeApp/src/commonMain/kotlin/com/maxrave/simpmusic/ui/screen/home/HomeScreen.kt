@@ -890,7 +890,7 @@ fun HomeScreen(
                                         style = typo().headlineMedium,
                                         color = MaterialTheme.colorScheme.onBackground,
                                         maxLines = 1,
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 10.dp),
                                     )
                                     LazyRow(
                                         modifier = Modifier.fillMaxWidth(),
