@@ -663,6 +663,37 @@ class AnalyticsViewModel(
         _analyticsUIState.update { it.copy(genreLookupRemaining = 0) }
     }
 
+    fun setSpecificRange(
+        dayRange: AnalyticsUiState.DayRange,
+        selectedDate: LocalDate,
+    ) {
+        val (start, end) = when (dayRange) {
+            AnalyticsUiState.DayRange.SPECIFIC_DAY -> selectedDate to selectedDate
+            AnalyticsUiState.DayRange.SPECIFIC_MONTH -> {
+                val first = LocalDate(selectedDate.year, selectedDate.month, 1)
+                first to first.plus(DatePeriod(months = 1)).minus(DatePeriod(days = 1))
+            }
+            AnalyticsUiState.DayRange.SPECIFIC_YEAR -> {
+                LocalDate(selectedDate.year, 1, 1) to LocalDate(selectedDate.year, 12, 31)
+            }
+            else -> return
+        }
+        rangeSelectionChanged = true
+        _analyticsUIState.update {
+            it.copy(
+                dayRange = dayRange,
+                customRange = AnalyticsUiState.CustomRange(start, end),
+                periodOffset = 0,
+            )
+        }
+        loadPeriod()
+        viewModelScope.launch {
+            dataStoreManager.putString(ANALYTICS_DAY_RANGE_KEY, dayRange.name)
+            dataStoreManager.putString(ANALYTICS_CUSTOM_START_KEY, start.toString())
+            dataStoreManager.putString(ANALYTICS_CUSTOM_END_KEY, end.toString())
+        }
+    }
+
     fun setDayRange(dayRange: AnalyticsUiState.DayRange) {
         rangeSelectionChanged = true
         // A different range length makes the old offset meaningless — three periods back at
@@ -727,6 +758,9 @@ data class AnalyticsUiState(
         LAST_90_DAYS(90),
         THIS_MONTH(31),
         ALL_TIME(0),
+        SPECIFIC_DAY(1),
+        SPECIFIC_MONTH(30),
+        SPECIFIC_YEAR(365),
 
         /** Length is unused — a year steps by calendar years, see rangeFor. */
         THIS_YEAR(365),
