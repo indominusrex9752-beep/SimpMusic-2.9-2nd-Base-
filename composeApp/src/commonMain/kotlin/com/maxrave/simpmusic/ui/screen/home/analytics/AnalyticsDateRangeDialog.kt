@@ -259,9 +259,9 @@ internal fun AnalyticsMonthYearDialog(
     onDismiss: () -> Unit,
 ) {
     val today = remember { now().date }
-    var selectedYear by rememberSaveable { mutableStateOf(initialDate.year.coerceIn(FIRST_YEAR, today.year)) }
-    var selectedMonth by rememberSaveable { mutableStateOf(initialDate.month) }
-    var pickingYear by rememberSaveable { mutableStateOf(selectYearOnly) }
+    var selectedYear by rememberSaveable(initialDate.year, initialDate.month.number, selectYearOnly) { mutableStateOf(initialDate.year.coerceIn(FIRST_YEAR, today.year)) }
+    var selectedMonth by rememberSaveable(initialDate.year, initialDate.month.number, selectYearOnly) { mutableStateOf(initialDate.month) }
+    var pickingYear by rememberSaveable(initialDate.year, initialDate.month.number, selectYearOnly) { mutableStateOf(selectYearOnly) }
     val colors = DatePickerDefaults.colors()
 
     DatePickerDialog(
