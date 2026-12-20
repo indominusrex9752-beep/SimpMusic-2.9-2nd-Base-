@@ -355,9 +355,9 @@ fun HomeContentCard(
     navController: NavController,
     viewModel: BaseViewModel,
     onLongClick: (Content) -> Unit,
-    onNotInterested: ((id: String, title: String, kind: String) -> Unit)? = null,
     // Every card fills its grid cell, as on the "More" page; Home's rows keep the fixed sizes.
     fillMaxWidth: Boolean = false,
+    onNotInterested: ((id: String, title: String, kind: String) -> Unit)? = null,
 ) {
     val browseId = temp.browseId
     val playlistId = temp.playlistId
@@ -1324,9 +1324,9 @@ fun HomeItemArtist(
     onClick: () -> Unit,
     data: Content,
     forceDark: Boolean = LocalForceDarkText.current,
-    onLongClick: (() -> Unit)? = null,
     // Fill a grid cell instead of the fixed 160dp, as Metrolist's browse grid does.
     fillMaxWidth: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val titleColor = if (forceDark) Color.White else MaterialTheme.colorScheme.onSurface
     val textWidth = if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier.width(160.dp)
