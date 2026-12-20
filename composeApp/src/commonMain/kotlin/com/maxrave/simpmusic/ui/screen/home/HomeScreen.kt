@@ -491,12 +491,15 @@ fun HomeScreen(
         val foregroundState = if (getPlatform() == Platform.Desktop) Lifecycle.State.STARTED else Lifecycle.State.RESUMED
         if (homeLifecycle.isAtLeast(foregroundState)) {
             val nowMs = Clock.System.now().toEpochMilliseconds()
-            if (hasEnteredHome && nowMs - lastForegroundRefreshMs >= 30_000L) {
+            if (!hasEnteredHome) {
+                // The initial HomeViewModel load is already underway; start the cooldown from here.
+                lastForegroundRefreshMs = nowMs
+                hasEnteredHome = true
+            } else if (nowMs - lastForegroundRefreshMs >= 30_000L) {
                 lastForegroundRefreshMs = nowMs
                 viewModel.getHomeItemList(params)
                 libraryViewModel.getYouTubePlaylist()
             }
-            hasEnteredHome = true
         }
     }
     LaunchedEffect(key1 = reloadDestination) {
