@@ -1,4 +1,4 @@
-name: Build SimpMusic V23 Debug APK
+name: SimpMusic Debug APK V23 (Ultimate SimpMusic 2.9)
 
 on:
   workflow_dispatch:
