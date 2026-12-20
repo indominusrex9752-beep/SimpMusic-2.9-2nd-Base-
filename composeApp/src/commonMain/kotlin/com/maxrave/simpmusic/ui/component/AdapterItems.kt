@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -56,6 +57,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -125,9 +127,11 @@ import com.maxrave.simpmusic.ui.theme.LocalForceDarkText
 import com.maxrave.simpmusic.ui.theme.scaledSp
 import com.maxrave.simpmusic.ui.theme.typo
 import com.maxrave.simpmusic.viewModel.HomeViewModel
+import com.maxrave.simpmusic.viewModel.SharedViewModel
 import com.maxrave.simpmusic.viewModel.base.BaseViewModel
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.album
@@ -147,8 +151,22 @@ fun HomeItem(
     homeViewModel: HomeViewModel = koinViewModel(),
     navController: NavController,
     data: HomeItem,
+    sharedViewModel: SharedViewModel = koinInject(),
 ) {
+    val notInterestedItems by sharedViewModel.getNotInterestedItems().collectAsStateWithLifecycle(initialValue = emptyList())
+    val excludedRecommendationIds = remember(notInterestedItems) { notInterestedItems.map { it.id }.toSet() }
+    val visibleContents = remember(data.contents, excludedRecommendationIds) {
+        data.contents.filter { content ->
+            content == null || when {
+                !content.videoId.isNullOrBlank() -> content.videoId !in excludedRecommendationIds
+                !content.playlistId.isNullOrBlank() -> content.playlistId !in excludedRecommendationIds
+                !content.browseId.isNullOrBlank() -> content.browseId !in excludedRecommendationIds
+                else -> true
+            }
+        }
+    }
     var bottomSheetShow by remember { mutableStateOf(false) }
+    var notInterestedKind by remember { mutableStateOf("song") }
 
     val lazyListState = rememberLazyListState()
     val snapperFlingBehavior = rememberSnapFlingBehavior(SnapLayoutInfoProvider(lazyListState = lazyListState))
@@ -160,6 +178,8 @@ fun HomeItem(
             onDismiss = { bottomSheetShow = false },
             song = track?.toSongEntity(),
             navController = navController,
+            notInterestedKind = notInterestedKind,
+            onNotInterested = { id, title, kind -> sharedViewModel.addNotInterestedItem(id, title, kind) },
         )
     }
 
@@ -170,15 +190,20 @@ fun HomeItem(
             state = lazyListState,
             flingBehavior = snapperFlingBehavior,
         ) {
-            items(data.contents) { temp ->
+            items(visibleContents) { temp ->
                 if (temp != null) {
                     HomeContentCard(
                         temp = temp,
                         navController = navController,
                         viewModel = homeViewModel,
                         onLongClick = {
+                            notInterestedKind =
+                                if (it.thumbnails.firstOrNull()?.width != it.thumbnails.firstOrNull()?.height) "video" else "song"
                             track = it.toTrack()
                             bottomSheetShow = true
+                        },
+                        onNotInterested = { id, title, kind ->
+                            sharedViewModel.addNotInterestedItem(id, title, kind)
                         },
                     )
                 }
@@ -330,6 +355,7 @@ fun HomeContentCard(
     navController: NavController,
     viewModel: BaseViewModel,
     onLongClick: (Content) -> Unit,
+    onNotInterested: ((id: String, title: String, kind: String) -> Unit)? = null,
     // Every card fills its grid cell, as on the "More" page; Home's rows keep the fixed sizes.
     fillMaxWidth: Boolean = false,
 ) {
@@ -337,13 +363,26 @@ fun HomeContentCard(
     val playlistId = temp.playlistId
     if ((playlistId != null && temp.videoId == null) || (playlistId != null && temp.videoId == "")) {
         if (playlistId.startsWith("UC")) {
-            HomeItemArtist(onClick = {
-                navController.navigate(
-                    ArtistDestination(
-                        channelId = playlistId,
-                    ),
+            var showArtistMenu by remember { mutableStateOf(false) }
+            HomeItemArtist(
+                onClick = {
+                    navController.navigate(ArtistDestination(channelId = playlistId))
+                },
+                onLongClick = { if (onNotInterested != null) showArtistMenu = true },
+                data = temp,
+                fillMaxWidth = fillMaxWidth,
+            )
+            if (showArtistMenu && onNotInterested != null) {
+                NotInterestedConfirmDialog(
+                    title = temp.title,
+                    kind = "artist",
+                    onDismiss = { showArtistMenu = false },
+                    onConfirm = {
+                        showArtistMenu = false
+                        onNotInterested.invoke(playlistId, temp.title, "artist")
+                    },
                 )
-            }, data = temp, fillMaxWidth = fillMaxWidth)
+            }
         } else {
             // A long press offers Like and Share for the playlist or radio without opening it.
             var showMenu by remember { mutableStateOf(false) }
@@ -365,6 +404,9 @@ fun HomeContentCard(
                     onDismiss = { showMenu = false },
                     playlistId = playlistId,
                     playlistName = temp.title,
+                    onNotInterested = onNotInterested?.let {
+                        { it(playlistId, temp.title, "playlist") }
+                    },
                     // The id the card opens, which is also the id the playlist page saves under.
                     saveAs =
                         PlaylistEntity(
@@ -391,13 +433,24 @@ fun HomeContentCard(
         }
     } else if ((browseId != null && temp.videoId == null) || (browseId != null && temp.videoId == "")) {
         if (browseId.startsWith("UC")) {
-            HomeItemArtist(onClick = {
-                navController.navigate(
-                    ArtistDestination(
-                        channelId = browseId,
-                    ),
+            var showArtistMenu by remember { mutableStateOf(false) }
+            HomeItemArtist(
+                onClick = { navController.navigate(ArtistDestination(channelId = browseId)) },
+                onLongClick = { if (onNotInterested != null) showArtistMenu = true },
+                data = temp,
+                fillMaxWidth = fillMaxWidth,
+            )
+            if (showArtistMenu && onNotInterested != null) {
+                NotInterestedConfirmDialog(
+                    title = temp.title,
+                    kind = "artist",
+                    onDismiss = { showArtistMenu = false },
+                    onConfirm = {
+                        showArtistMenu = false
+                        onNotInterested.invoke(browseId, temp.title, "artist")
+                    },
                 )
-            }, data = temp, fillMaxWidth = fillMaxWidth)
+            }
         } else if (browseId.startsWith("MPSP")) {
             HomeItemContentPlaylist(onClick = {
                 navController.navigate(
@@ -407,13 +460,25 @@ fun HomeContentCard(
                 )
             }, data = temp, fillMaxWidth = fillMaxWidth, onPlay = temp.hoverPlay(viewModel))
         } else {
-            HomeItemContentPlaylist(onClick = {
-                navController.navigate(
-                    AlbumDestination(
-                        browseId = browseId,
-                    ),
+            var showAlbumMenu by remember { mutableStateOf(false) }
+            HomeItemContentPlaylist(
+                onClick = { navController.navigate(AlbumDestination(browseId = browseId)) },
+                onLongClick = { if (onNotInterested != null) showAlbumMenu = true },
+                data = temp,
+                fillMaxWidth = fillMaxWidth,
+                onPlay = temp.hoverPlay(viewModel),
+            )
+            if (showAlbumMenu && onNotInterested != null) {
+                NotInterestedConfirmDialog(
+                    title = temp.title,
+                    kind = "album",
+                    onDismiss = { showAlbumMenu = false },
+                    onConfirm = {
+                        showAlbumMenu = false
+                        onNotInterested.invoke(browseId, temp.title, "album")
+                    },
                 )
-            }, data = temp, fillMaxWidth = fillMaxWidth, onPlay = temp.hoverPlay(viewModel))
+            }
         }
     } else if (temp.thumbnails.firstOrNull()?.width != temp.thumbnails.firstOrNull()?.height) {
         HomeItemVideo(
@@ -432,6 +497,26 @@ fun HomeContentCard(
             onPlay = temp.hoverPlay(viewModel),
         )
     }
+}
+
+@Composable
+private fun NotInterestedConfirmDialog(
+    title: String,
+    kind: String,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${kind.replaceFirstChar { it.uppercase() }} options") },
+        text = { Text("Hide \"$title\" from Home recommendations? It will remain in your library.") },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(Res.string.not_interested)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
 }
 
 /**
@@ -1239,6 +1324,7 @@ fun HomeItemArtist(
     onClick: () -> Unit,
     data: Content,
     forceDark: Boolean = LocalForceDarkText.current,
+    onLongClick: (() -> Unit)? = null,
     // Fill a grid cell instead of the fixed 160dp, as Metrolist's browse grid does.
     fillMaxWidth: Boolean = false,
 ) {
@@ -1249,9 +1335,10 @@ fun HomeItemArtist(
             .fillMaxSize()
             .focusable(true)
             .clip(RoundedCornerShape(8.dp))
-            .clickable {
-                onClick()
-            },
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
     ) {
         Column(
             modifier =
