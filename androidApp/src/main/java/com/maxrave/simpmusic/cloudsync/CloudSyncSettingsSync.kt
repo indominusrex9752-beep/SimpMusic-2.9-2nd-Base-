@@ -111,9 +111,11 @@ class CloudSyncSettingsSync(
         }
 
         repeat(MAX_CONFLICT_RETRIES) {
+            val currentRemote = remote
+                ?: throw IOException("Could not read SimpCloud settings for $category.")
             val local = snapshot(category)
-            val remoteSettings = remote.optJSONObject("settings") ?: JSONObject()
-            val remoteTime = remote.optString("updated_at").takeIf { it.isNotBlank() }
+            val remoteSettings = currentRemote.optJSONObject("settings") ?: JSONObject()
+            val remoteTime = currentRemote.optString("updated_at").takeIf { it.isNotBlank() }
             val merged = JSONObject(remoteSettings.toString())
             var shouldUpload = false
 
@@ -167,7 +169,7 @@ class CloudSyncSettingsSync(
                 val updated = updateIfUnchanged(
                     category = category,
                     settings = merged,
-                    revision = remote.optLong("revision", 0L) + 1L,
+                    revision = currentRemote.optLong("revision", 0L) + 1L,
                     userId = userId,
                     token = token,
                     deviceKey = deviceKey,
@@ -407,7 +409,7 @@ class CloudSyncSettingsSync(
 
     private companion object {
         const val KEY_DEVICE = "device_key"
-        const val TIMEOUT_MS = 20_000
+        const val TIMEOUT_MS = 20_000L
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         const val MAX_CONFLICT_RETRIES = 3
         val V23_ONLY_KEYS = setOf("liquid_glass_tint", "system_font")
