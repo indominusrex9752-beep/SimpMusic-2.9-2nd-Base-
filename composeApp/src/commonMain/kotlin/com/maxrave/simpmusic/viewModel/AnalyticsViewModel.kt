@@ -243,7 +243,21 @@ class AnalyticsViewModel(
             val previous = if (dayRange == AnalyticsUiState.DayRange.ALL_TIME && custom == null) {
                 null
             } else {
-                val (prevStart, prevEnd) = rangeFor(dayRange, offset + 1, custom)
+                val (prevStart, prevEnd) =
+                    if (dayRange == AnalyticsUiState.DayRange.THIS_MONTH && offset == 0 && custom == null) {
+                        // Compare month-to-date with the same number of days in the previous month.
+                        val previousMonth = start.date.minus(DatePeriod(months = 1))
+                        val previousMonthEnd =
+                            previousMonth.plus(DatePeriod(months = 1)).minus(DatePeriod(days = 1))
+                        val comparableDay = LocalDate(
+                            previousMonth.year,
+                            previousMonth.month,
+                            minOf(end.date.day, previousMonthEnd.day),
+                        )
+                        previousMonth.atTime(0, 0) to comparableDay.endOfDayInclusive()
+                    } else {
+                        rangeFor(dayRange, offset + 1, custom)
+                    }
                 analyticsRepository.getPeriodStats(prevStart, prevEnd).takeIf { !it.isEmpty }
             }
             _analyticsUIState.update {
