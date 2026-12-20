@@ -1491,10 +1491,10 @@ fun NowPlayingBottomSheet(
     youTubeDislike: YouTubeDislikeState? = null,
     /** Called with the videoId of the track this sheet shows, to dislike it or take its dislike back. */
     onYouTubeDislike: (videoId: String) -> Unit = {},
+    dataStoreManager: DataStoreManager = koinInject<DataStoreManager>(),
     /** Home-only exclusion, separate from YouTube dislike and the official block controls. */
     notInterestedKind: String = "song",
     onNotInterested: ((videoId: String, title: String, kind: String) -> Unit)? = null,
-    dataStoreManager: DataStoreManager = koinInject<DataStoreManager>(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
