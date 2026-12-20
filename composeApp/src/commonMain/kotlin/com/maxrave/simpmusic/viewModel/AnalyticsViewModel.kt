@@ -262,8 +262,13 @@ class AnalyticsViewModel(
 
     /** Step the window back ([delta] = -1) or forward ([delta] = +1). Never past the present. */
     fun stepPeriod(delta: Int) {
-        if (_analyticsUIState.value.dayRange == AnalyticsUiState.DayRange.ALL_TIME &&
-            _analyticsUIState.value.customRange == null
+        if (_analyticsUIState.value.dayRange in setOf(
+                AnalyticsUiState.DayRange.ALL_TIME,
+                AnalyticsUiState.DayRange.SPECIFIC_DAY,
+                AnalyticsUiState.DayRange.SPECIFIC_MONTH,
+                AnalyticsUiState.DayRange.SPECIFIC_YEAR,
+            ) && (_analyticsUIState.value.dayRange == AnalyticsUiState.DayRange.ALL_TIME ||
+                _analyticsUIState.value.customRange != null)
         ) return
         val next = (_analyticsUIState.value.periodOffset - delta).coerceAtLeast(0)
         if (next == _analyticsUIState.value.periodOffset) return
@@ -520,7 +525,8 @@ class AnalyticsViewModel(
                         }
                     }
 
-                    AnalyticsUiState.DayRange.THIS_YEAR -> {
+                    AnalyticsUiState.DayRange.THIS_YEAR,
+                    AnalyticsUiState.DayRange.SPECIFIC_YEAR -> {
                         val currentMonth = endDate.month
                         (1..currentMonth.number).map {
                             AnalyticsUiState.ChartType.Month(
@@ -529,6 +535,17 @@ class AnalyticsViewModel(
                             )
                         }
                     }
+
+                    AnalyticsUiState.DayRange.SPECIFIC_MONTH -> listOf(
+                        AnalyticsUiState.ChartType.Month(
+                            month = endDate.month,
+                            year = endDate.year,
+                        ),
+                    )
+
+                    AnalyticsUiState.DayRange.SPECIFIC_DAY -> listOf(
+                        AnalyticsUiState.ChartType.Day(endDate),
+                    )
                 }
             val currentTimeZone = TimeZone.currentSystemDefault()
             val data =
@@ -748,7 +765,7 @@ data class AnalyticsUiState(
 
     /** True while the window is in the past, so the forward arrow has somewhere to go. */
     val canStepForward: Boolean get() = periodOffset > 0 &&
-        !(dayRange == DayRange.ALL_TIME && customRange == null)
+        dayRange !in setOf(DayRange.ALL_TIME, DayRange.SPECIFIC_DAY, DayRange.SPECIFIC_MONTH, DayRange.SPECIFIC_YEAR)
 
     enum class DayRange(
         val lengthInDays: Int,
