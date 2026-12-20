@@ -36,12 +36,12 @@ class CloudSyncAuth {
         }
     }
 
+    fun isCallback(intent: Intent?): Boolean =
+        intent?.data?.let { it.scheme == CALLBACK_SCHEME && it.host == CALLBACK_HOST } == true
+
     /** Consume only the V23 OAuth callback. All ordinary app links remain untouched. */
     fun handleCallback(intent: Intent) {
-        val uri = intent.data ?: return
-        if (uri.scheme == CALLBACK_SCHEME && uri.host == CALLBACK_HOST && isConfigured) {
-            client.handleDeeplinks(intent)
-        }
+        if (isCallback(intent) && isConfigured) client.handleDeeplinks(intent)
     }
 
     suspend fun signInWithGoogle() {
