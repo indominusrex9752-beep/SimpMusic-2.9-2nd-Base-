@@ -106,6 +106,15 @@ android {
             isMinifyEnabled = false
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
+            // The first V23 validation build is intentionally a single arm64 APK.
+            splits {
+                abi {
+                    isEnable = true
+                    reset()
+                    isUniversalApk = false
+                    include("arm64-v8a")
+                }
+            }
         }
     }
     compileOptions {
