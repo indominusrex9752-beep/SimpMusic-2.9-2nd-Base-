@@ -23,6 +23,7 @@ import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.LibrarySyncPhoneRepository
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
+import com.maxrave.simpmusic.cloudsync.CloudSyncAutoSync
 import com.maxrave.simpmusic.cloudsync.cloudSyncModule
 import com.maxrave.simpmusic.service.backup.AutoBackupScheduler
 import com.maxrave.simpmusic.service.sync.LibrarySyncScheduler
@@ -90,6 +91,12 @@ class SimpMusicApplication :
 
         // initialize WorkManager
         WorkManager.initialize(this, workConfig)
+
+        // V23 SimpCloud sync is independent of the desktop LAN Library Sync.
+        CloudSyncAutoSync(this).apply {
+            scheduleLaunchSync()
+            schedulePeriodicSync()
+        }
 
         // Initialize and start AutoBackupScheduler
         autoBackupScheduler = AutoBackupScheduler(this, dataStoreManager)
