@@ -922,6 +922,47 @@ fun HomeScreen(
                             item.hashCode().toString() + (mainHomeThumbnail ?: "nothumb")
                         }) { index, item ->
                             Box {
+                                if (index == 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .matchParentSize()
+                                            .layout { measurable, constraints ->
+                                                val height = constraints.maxHeight + HomeGlowOverflow.roundToPx()
+                                                val placeable = measurable.measure(
+                                                    constraints.copy(minHeight = height, maxHeight = height),
+                                                )
+                                                layout(constraints.maxWidth, constraints.maxHeight) {
+                                                    placeable.place(0, 0)
+                                                }
+                                            },
+                                    ) {
+                                        if (headerImage != null && !headerImageFailed) {
+                                            AsyncImage(
+                                                model = ImageRequest.Builder(LocalPlatformContext.current)
+                                                    .data(headerImage)
+                                                    .crossfade(550)
+                                                    .build(),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                onError = { headerImageFailed = true },
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                            Box(
+                                                Modifier.fillMaxSize()
+                                                    .angledGradientBackground(
+                                                        listOf(pageBackground.copy(alpha = 0.6f), pageBackground),
+                                                        25f,
+                                                    ),
+                                            )
+                                        }
+                                        Box(
+                                            Modifier.fillMaxWidth()
+                                                .fillMaxHeight(0.6f)
+                                                .align(Alignment.BottomCenter)
+                                                .background(artworkScrimBrush(pageBackground)),
+                                        )
+                                    }
+                                }
                                 Column(
                                     modifier =
                                         Modifier
