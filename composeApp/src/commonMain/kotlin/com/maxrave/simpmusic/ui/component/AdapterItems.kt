@@ -404,8 +404,8 @@ fun HomeContentCard(
                     onDismiss = { showMenu = false },
                     playlistId = playlistId,
                     playlistName = temp.title,
-                    onNotInterested = onNotInterested?.let {
-                        { it(playlistId, temp.title, "playlist") }
+                    onNotInterested = onNotInterested?.let { callback ->
+                        { callback(playlistId, temp.title, "playlist") }
                     },
                     // The id the card opens, which is also the id the playlist page saves under.
                     saveAs =
@@ -509,7 +509,7 @@ private fun NotInterestedConfirmDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("${kind.replaceFirstChar { it.uppercase() }} options") },
-        text = { Text("Hide \"$title\" from Home recommendations? It will remain in your library.") },
+        text = { Text("Hide \"$title\" from Home recommendations?") },
         confirmButton = {
             TextButton(onClick = onConfirm) { Text(stringResource(Res.string.not_interested)) }
         },
