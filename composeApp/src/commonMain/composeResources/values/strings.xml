@@ -842,6 +842,9 @@
     <string name="this_year">This year</string>
     <string name="this_month">This month</string>
     <string name="all_time">All time</string>
+    <string name="specific_day">Specific day</string>
+    <string name="specific_month">Specific month</string>
+    <string name="specific_year">Specific year</string>
     <string name="last_90_days">Last 90 days</string>
     <string name="last_30_days">Last 30 days</string>
     <string name="last_7_days">Last 7 days</string>
