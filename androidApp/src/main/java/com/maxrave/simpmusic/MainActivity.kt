@@ -38,7 +38,6 @@ import com.maxrave.domain.mediaservice.handler.ToastType
 import com.maxrave.domain.repository.LibrarySyncPhoneRepository
 import com.maxrave.logger.Logger
 import com.maxrave.media3.di.setServiceActivitySession
-import com.maxrave.simpmusic.cloudsync.CloudSyncAuth
 import com.maxrave.simpmusic.service.rss.RssFeedNotifyWork
 import com.maxrave.simpmusic.service.test.notification.NotifyWork
 import com.maxrave.simpmusic.utils.ComposeResUtils
@@ -69,7 +68,6 @@ class MainActivity : AppCompatActivity() {
     val mediaPlayerHandler by inject<MediaPlayerHandler>()
     val dataStoreManager: DataStoreManager by inject()
     private val librarySync: LibrarySyncPhoneRepository by inject()
-    private val cloudSyncAuth: CloudSyncAuth by inject()
 
     private var mBound = false
     private var shouldUnbind = false
@@ -119,11 +117,6 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         Logger.d("MainActivity", "onNewIntent: $intent")
-        setIntent(intent)
-        if (cloudSyncAuth.isCallback(intent)) {
-            cloudSyncAuth.handleCallback(intent)
-            return
-        }
         viewModel.setIntent(
             GenericIntent(
                 action = intent.action,
@@ -153,19 +146,15 @@ class MainActivity : AppCompatActivity() {
             startMusicService()
         }
         Logger.d("MainActivity", "onCreate: ")
-        if (cloudSyncAuth.isCallback(intent)) {
-            cloudSyncAuth.handleCallback(intent!!)
-        } else {
-            val data = (intent?.data ?: intent?.getStringExtra(Intent.EXTRA_TEXT)?.toUri())?.toKmpUriOrNull()
-            if (data != null) {
-                viewModel.setIntent(
-                    GenericIntent(
-                        action = intent.action,
-                        data = data,
-                        type = intent.type,
-                    ),
-                )
-            }
+        val data = (intent?.data ?: intent?.getStringExtra(Intent.EXTRA_TEXT)?.toUri())?.toKmpUriOrNull()
+        if (data != null) {
+            viewModel.setIntent(
+                GenericIntent(
+                    action = intent.action,
+                    data = data,
+                    type = intent.type,
+                ),
+            )
         }
         Logger.d("Italy", "Key: ${Locale.ITALY.toLanguageTag()}")
 
