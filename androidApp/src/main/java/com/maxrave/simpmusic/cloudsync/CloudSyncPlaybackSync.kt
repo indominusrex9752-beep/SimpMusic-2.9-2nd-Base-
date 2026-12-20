@@ -271,7 +271,7 @@ class CloudSyncPlaybackSync(
     private companion object {
         const val KEY_DEVICE = "device_key"
         const val BATCH_SIZE = 200
-        const val TIMEOUT_MS = 20_000
+        const val TIMEOUT_MS = 20_000L
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }
