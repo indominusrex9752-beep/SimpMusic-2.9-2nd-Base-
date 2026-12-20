@@ -643,12 +643,15 @@ class AnalyticsViewModel(
         rangeSelectionChanged = true
         _analyticsUIState.update {
             it.copy(
+                // A custom span is independent of the previously selected preset or specific period.
+                dayRange = AnalyticsUiState.DayRange.LAST_7_DAYS,
                 customRange = AnalyticsUiState.CustomRange(from, to),
                 periodOffset = 0,
             )
         }
         loadPeriod()
         viewModelScope.launch {
+            dataStoreManager.putString(ANALYTICS_DAY_RANGE_KEY, AnalyticsUiState.DayRange.LAST_7_DAYS.name)
             dataStoreManager.putString(ANALYTICS_CUSTOM_START_KEY, from.toString())
             dataStoreManager.putString(ANALYTICS_CUSTOM_END_KEY, to.toString())
         }
