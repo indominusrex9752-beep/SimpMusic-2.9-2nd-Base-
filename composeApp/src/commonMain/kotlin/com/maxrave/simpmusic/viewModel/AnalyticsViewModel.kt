@@ -93,13 +93,31 @@ class AnalyticsViewModel(
             val dayRange = saved?.let {
                 runCatching { AnalyticsUiState.DayRange.valueOf(it) }.getOrNull()
             } ?: AnalyticsUiState.DayRange.LAST_7_DAYS
-            _analyticsUIState.update { it.copy(dayRange = dayRange) }
+            val customStart = dataStoreManager.getString(ANALYTICS_CUSTOM_START_KEY)
+                .firstOrNull()
+                ?.takeIf { it.isNotBlank() }
+                ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val customEnd = dataStoreManager.getString(ANALYTICS_CUSTOM_END_KEY)
+                .firstOrNull()
+                ?.takeIf { it.isNotBlank() }
+                ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val customRange = if (customStart != null && customEnd != null) {
+                val (from, to) = if (customStart <= customEnd) customStart to customEnd else customEnd to customStart
+                AnalyticsUiState.CustomRange(from, to)
+            } else {
+                null
+            }
+            _analyticsUIState.update {
+                it.copy(dayRange = dayRange, customRange = customRange, periodOffset = 0)
+            }
             loadPeriod()
         }
     }
 
     companion object {
         private const val ANALYTICS_DAY_RANGE_KEY = "analytics_day_range"
+        private const val ANALYTICS_CUSTOM_START_KEY = "analytics_custom_range_start"
+        private const val ANALYTICS_CUSTOM_END_KEY = "analytics_custom_range_end"
         private const val GENRE_REFRESH_EVERY = 5
     }
 
@@ -538,9 +556,8 @@ class AnalyticsViewModel(
     }
 
     /**
-     * Shows [start]..[end] (both inclusive). Lives with this view model only: kept across tab
-     * switches, gone after Back or a restart, when the saved preset comes back. Never written to
-     * DataStore.
+     * Shows [start]..[end] (both inclusive). The selected boundaries are persisted so returning
+     * from another screen or restarting the app restores the same custom range.
      */
     fun setCustomRange(
         start: LocalDate,
@@ -554,6 +571,10 @@ class AnalyticsViewModel(
             )
         }
         loadPeriod()
+        viewModelScope.launch {
+            dataStoreManager.putString(ANALYTICS_CUSTOM_START_KEY, from.toString())
+            dataStoreManager.putString(ANALYTICS_CUSTOM_END_KEY, to.toString())
+        }
     }
 
     /**
@@ -601,6 +622,8 @@ class AnalyticsViewModel(
         loadPeriod()
         viewModelScope.launch {
             dataStoreManager.putString(ANALYTICS_DAY_RANGE_KEY, dayRange.name)
+            dataStoreManager.putString(ANALYTICS_CUSTOM_START_KEY, "")
+            dataStoreManager.putString(ANALYTICS_CUSTOM_END_KEY, "")
         }
     }
 }
