@@ -294,6 +294,8 @@ fun HomeScreen(
     val libraryViewModel: LibraryViewModel = koinViewModel()
     val youTubeLibraryPlaylists by libraryViewModel.youTubePlaylist.collectAsStateWithLifecycle()
     val pinnedYouTubePlaylistIds by sharedViewModel.getPinnedYouTubePlaylistIds().collectAsStateWithLifecycle(initialValue = emptyList())
+    val notInterestedItems by sharedViewModel.getNotInterestedItems().collectAsStateWithLifecycle(initialValue = emptyList())
+    val excludedRecommendationIds = remember(notInterestedItems) { notInterestedItems.map { it.id }.toSet() }
     // The library parser now admits only actual music-playlist pages (not 16:9 video cards).
     // Keep Liked Music out of this shelf and preserve YouTube's original order within pin groups.
     val homeYouTubePlaylists =
@@ -1503,12 +1505,15 @@ fun QuickPicks(
     }
     var bottomSheetShow by remember { mutableStateOf(false) }
     var track by remember { mutableStateOf<Track?>(null) }
+    var notInterestedKind by remember { mutableStateOf("song") }
 
     if (bottomSheetShow) {
         NowPlayingBottomSheet(
             onDismiss = { bottomSheetShow = false },
             song = track?.toSongEntity(),
             navController = navController,
+            notInterestedKind = notInterestedKind,
+            onNotInterested = { id, title, kind -> sharedViewModel.addNotInterestedItem(id, title, kind) },
         )
     }
 
@@ -1548,6 +1553,11 @@ fun QuickPicks(
                 )
             }
         }
+        val visibleQuickPicks = remember(homeItem.contents, excludedRecommendationIds) {
+            homeItem.contents.filter { content ->
+                content == null || content.videoId !in excludedRecommendationIds
+            }
+        }
         LazyHorizontalGrid(
             rows = GridCells.Fixed(4),
             // Four 64dp rows; 56dp on Android, where Home packs tighter (QuickPicksItem pads to match).
@@ -1558,7 +1568,7 @@ fun QuickPicks(
             state = lazyListState,
             flingBehavior = snapperFlingBehavior,
         ) {
-            items(homeItem.contents, key = { it.hashCode() }) {
+            items(visibleQuickPicks, key = { it.hashCode() }) {
                 if (it != null) {
                     QuickPicksItem(
                         onClick = {
@@ -1579,6 +1589,8 @@ fun QuickPicks(
                             )
                         },
                         onLongClick = {
+                            notInterestedKind =
+                                if (it.thumbnails.firstOrNull()?.width != it.thumbnails.firstOrNull()?.height) "video" else "song"
                             track = it.toTrack()
                             bottomSheetShow = true
                         },
