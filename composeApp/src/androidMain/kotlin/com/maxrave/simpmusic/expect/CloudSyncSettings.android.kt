@@ -6,6 +6,7 @@ import android.widget.Toast
 import com.maxrave.simpmusic.cloudsync.CloudSyncAuth
 import com.maxrave.simpmusic.cloudsync.CloudSyncPlaybackSync
 import com.maxrave.simpmusic.cloudsync.CloudSyncSettingsSync
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,9 +46,11 @@ actual fun startCloudSync() {
             }
             Toast.makeText(
                 context,
-                "Sync complete: ${playbackResult.uploaded} uploaded, ${playbackResult.downloaded} downloaded",
+                "Sync complete: ${playbackResult.uploaded} uploaded, ${playbackResult.downloaded} downloaded; ${settingsResult.uploadedCategories} settings uploaded, ${settingsResult.downloadedCategories} applied",
                 Toast.LENGTH_LONG,
             ).show()
+        } catch (cancel: CancellationException) {
+            throw cancel
         } catch (failure: Exception) {
             Toast.makeText(
                 context,
