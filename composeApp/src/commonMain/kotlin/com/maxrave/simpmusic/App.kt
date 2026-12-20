@@ -166,6 +166,8 @@ fun App(
     // already leaves room above the panels, and 8dp more under it put twice the space below the
     // title as above it.
     desktopPanelTop: Dp = 8.dp,
+    initialLiquidGlassEnabled: String = DataStoreManager.FALSE,
+    initialLiquidGlassTint: Float = LiquidGlassLook.DEFAULT,
 ) {
     val windowSize = currentWindowAdaptiveInfo().windowSizeClass
     val navController = rememberNavController()
@@ -177,9 +179,11 @@ fun App(
     val intent by viewModel.intent.collectAsStateWithLifecycle()
     val showNotificationPermissionDialog by viewModel.showNotificationPermissionDialog.collectAsStateWithLifecycle()
 
-    val isLiquidGlassEnabled by viewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(DataStoreManager.FALSE)
+    // Android supplies the first persisted values before composition, avoiding a flat first
+    // frame while DataStore restores the user's glass preference. Other platforms keep defaults.
+    val isLiquidGlassEnabled by viewModel.getEnableLiquidGlass().collectAsStateWithLifecycle(initialLiquidGlassEnabled)
     val titleMarquee by viewModel.getTitleMarquee().collectAsStateWithLifecycle(true)
-    val liquidGlassTint by viewModel.getLiquidGlassTint().collectAsStateWithLifecycle(LiquidGlassLook.DEFAULT)
+    val liquidGlassTint by viewModel.getLiquidGlassTint().collectAsStateWithLifecycle(initialLiquidGlassTint)
     // Keyed on the stored value only: the Settings slider writes LiquidGlassLook live while dragged,
     // and an App recomposition meanwhile must not snap it back to what is stored.
     LaunchedEffect(liquidGlassTint) { LiquidGlassLook.tint = liquidGlassTint }
