@@ -189,9 +189,9 @@ fun App(
     LaunchedEffect(liquidGlassTint) { LiquidGlassLook.tint = liquidGlassTint }
     val systemFont by viewModel.getSystemFont().collectAsStateWithLifecycle(false)
     val textSize by viewModel.getTextSize().collectAsStateWithLifecycle(TextSize.DEFAULT)
-    // Analytics only makes sense with local tracking on, so its tab follows that setting.
-    val isLocalTrackingEnabled by viewModel.getLocalTrackingEnabled().collectAsStateWithLifecycle(DataStoreManager.FALSE)
-    val showAnalyticsTab = isLocalTrackingEnabled == TRUE
+    // Insights reads the dedicated playback-event history, independently of the local
+    // listening-history toggle. Keep its destination available even when local tracking is off.
+    val showAnalyticsTab = true
     // Mix for you comes from the signed-in YouTube account, so its tab follows the session — the
     // same condition that used to hide the chip inside Library.
     val isYouTubeLoggedIn by viewModel.getYouTubeLoggedIn().collectAsStateWithLifecycle(DataStoreManager.FALSE)
@@ -521,23 +521,6 @@ fun App(
         isInFullscreen = navBackStackEntry?.destination?.hierarchy?.any {
             it.hasRoute(FullscreenDestination::class) || it.hasRoute(WrappedDestination::class)
         } == true
-    }
-    LaunchedEffect(showAnalyticsTab) {
-        // Turning tracking off removes the Analytics tab, so leaving the user standing on it would
-        // strand them on a screen no tab points at anymore.
-        if (!showAnalyticsTab &&
-            navBackStackEntry?.destination?.hierarchy?.any {
-                it.hasRoute(AnalyticsDestination::class)
-            } == true
-        ) {
-            navController.navigate(HomeDestination) {
-                popUpTo(navController.graph.startDestinationId) {
-                    saveState = true
-                }
-                launchSingleTop = true
-                restoreState = true
-            }
-        }
     }
     LaunchedEffect(showMixForYouTab) {
         // Same for signing out of YouTube: the Mix for you tab goes away, so nobody may be left
