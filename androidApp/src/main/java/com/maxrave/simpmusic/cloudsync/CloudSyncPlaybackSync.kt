@@ -10,7 +10,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.json.JSONArray
@@ -74,15 +76,16 @@ class CloudSyncPlaybackSync(
                     val syncId = event.syncId ?: return@forEach
                     val artists = JSONArray()
                     dao.eventArtists(event.eventId).distinct().forEach(artists::put)
+                    val eventZone = TimeZone.currentSystemDefault()
+                    val eventInstant = event.timestamp.toInstant(eventZone)
+                    val eventOffsetMinutes = eventZone.offsetAt(eventInstant).totalSeconds / 60
                     rows.put(
                         JSONObject()
                             .put("user_id", credentials.userId)
                             .put("sync_id", syncId)
                             .put("device_key", deviceKey)
-                            // Room stores event timestamps as local wall time. Convert using
-                            // this device's zone, not UTC, or every Indian-device play lands 5h30
-                            // into the future and period boundaries become misleading.
-                            .put("played_at", event.timestamp.toInstant(TimeZone.currentSystemDefault()).toString())
+                            .put("played_at", eventInstant.toString())
+                            .put("played_at_offset_minutes", eventOffsetMinutes)
                             .put("video_id", event.videoId)
                             .put("album_browse_id", event.albumBrowseId ?: JSONObject.NULL)
                             .put("duration_seconds", event.durationSecond)
@@ -108,7 +111,7 @@ class CloudSyncPlaybackSync(
             var downloaded = 0
             while (true) {
                 val query =
-                    "cloud_playback_events?select=sync_id,device_key,played_at,video_id,album_browse_id,duration_seconds,listened_seconds,artist_ids,created_at" +
+                    "cloud_playback_events?select=sync_id,device_key,played_at,played_at_offset_minutes,video_id,album_browse_id,duration_seconds,listened_seconds,artist_ids,created_at" +
                         "&user_id=eq.${encode(credentials.userId)}" +
                         (cursor?.let { "&created_at=gte.${encode(it)}" } ?: "") +
                         "&order=created_at.asc,id.asc&limit=$BATCH_SIZE&offset=$offset"
@@ -122,10 +125,13 @@ class CloudSyncPlaybackSync(
                     if (dao.eventCount(syncId) > 0) continue
 
                     val playedAt = parseServerInstant(row.getString("played_at")).toEpochMilli()
-                    // Normalize the cloud instant into this device's local zone before
-                    // inserting it into the LocalDateTime-based analytics database.
+                    // Reconstruct the original play's wall-clock time. Legacy rows have
+                    // offset 0 and keep their old UTC-naive representation; new rows carry the
+                    // source device's offset so they remain compatible across time zones.
+                    val sourceOffsetMinutes = row.optInt("played_at_offset_minutes", 0)
                     val timestamp = Instant.fromEpochMilliseconds(playedAt)
-                        .toLocalDateTime(TimeZone.currentSystemDefault())
+                        .toLocalDateTime(TimeZone.UTC)
+                        .plus(sourceOffsetMinutes, DateTimeUnit.MINUTE)
                     val artistArray = row.optJSONArray("artist_ids") ?: JSONArray()
                     val artists = buildList {
                         for (artistIndex in 0 until artistArray.length()) {
