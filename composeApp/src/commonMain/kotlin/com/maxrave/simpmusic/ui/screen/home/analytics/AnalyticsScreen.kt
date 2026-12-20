@@ -591,6 +591,8 @@ private fun DayRangePill(
                     AnalyticsUiState.DayRange.LAST_30_DAYS -> Res.string.last_30_days
                     AnalyticsUiState.DayRange.LAST_90_DAYS -> Res.string.last_90_days
                     AnalyticsUiState.DayRange.THIS_YEAR -> Res.string.this_year
+                    AnalyticsUiState.DayRange.THIS_MONTH -> Res.string.this_month
+                    AnalyticsUiState.DayRange.ALL_TIME -> Res.string.all_time
                 }
             },
         )
@@ -639,6 +641,8 @@ private fun DayRangePill(
                                     AnalyticsUiState.DayRange.LAST_30_DAYS -> Res.string.last_30_days
                                     AnalyticsUiState.DayRange.LAST_90_DAYS -> Res.string.last_90_days
                                     AnalyticsUiState.DayRange.THIS_YEAR -> Res.string.this_year
+                                    AnalyticsUiState.DayRange.THIS_MONTH -> Res.string.this_month
+                                    AnalyticsUiState.DayRange.ALL_TIME -> Res.string.all_time
                                 },
                             ),
                             style = typo().labelSmall,
@@ -957,7 +961,10 @@ private fun PeriodNavigator(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (gutter == 0.dp) Arrangement.spacedBy(14.dp) else Arrangement.SpaceBetween,
         ) {
-            StepArrow(SimpIcons.ArrowBackIosNew, enabled = true) { onStep(-1) }
+            StepArrow(
+                SimpIcons.ArrowBackIosNew,
+                enabled = !(uiState.dayRange == AnalyticsUiState.DayRange.ALL_TIME && uiState.customRange == null),
+            ) { onStep(-1) }
             CompositionLocalProvider(LocalLayoutDirection provides readingDirection) {
                 // Weighted without filling, so the two arrows are measured first and keep their size: a
                 // long custom range at a large font wraps to two lines between them instead of
