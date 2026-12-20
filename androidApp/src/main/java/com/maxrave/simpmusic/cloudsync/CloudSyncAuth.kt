@@ -24,6 +24,11 @@ class CloudSyncAuth {
         check(isConfigured) {
             "SimpCloud is not configured. Check SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY."
         }
+
+data class CloudCredentials(
+    val userId: String,
+    val accessToken: String,
+)
         createSupabaseClient(
             supabaseUrl = BuildKonfig.supabaseUrl,
             supabaseKey = BuildKonfig.supabasePublishableKey,
@@ -53,6 +58,16 @@ class CloudSyncAuth {
 
     fun authenticatedEmail(): String? =
         if (isConfigured) client.auth.currentUserOrNull()?.email else null
+
+    suspend fun cloudCredentials(): CloudCredentials? {
+        if (!isConfigured) return null
+        client.auth.refreshCurrentSession()
+        val session = client.auth.currentSessionOrNull() ?: return null
+        val userId = session.user?.id
+            ?: client.auth.currentUserOrNull()?.id
+            ?: return null
+        return CloudCredentials(userId, session.accessToken)
+    }
 
     suspend fun signOut() {
         if (isConfigured) client.auth.signOut()
