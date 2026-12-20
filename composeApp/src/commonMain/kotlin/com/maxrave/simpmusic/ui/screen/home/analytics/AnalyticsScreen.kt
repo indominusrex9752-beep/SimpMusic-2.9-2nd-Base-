@@ -551,6 +551,7 @@ fun AnalyticsScreen(
                 backdrop = headerBackdrop,
                 onPick = { analyticsViewModel.setDayRange(it) },
                 onPickCustom = { start, end -> analyticsViewModel.setCustomRange(start, end) },
+                onPickSpecific = { range, date -> analyticsViewModel.setSpecificRange(range, date) },
             )
         }
 
@@ -575,16 +576,23 @@ private fun DayRangePill(
     backdrop: PlatformBackdrop,
     onPick: (AnalyticsUiState.DayRange) -> Unit,
     onPickCustom: (LocalDate, LocalDate) -> Unit,
+    onPickSpecific: (AnalyticsUiState.DayRange, LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var pickingDates by rememberSaveable { mutableStateOf(false) }
+    var pickingSpecificRange by rememberSaveable { mutableStateOf<AnalyticsUiState.DayRange?>(null) }
     // A custom range says only "Custom" here: its dates sit in the PeriodNavigator below. Printed in
     // the pill they ran into the Back button on a 360dp phone, the two being placed independently.
     val label =
         stringResource(
             if (uiState.customRange != null) {
-                Res.string.analytics_custom
+                when (uiState.dayRange) {
+                    AnalyticsUiState.DayRange.SPECIFIC_DAY -> Res.string.specific_day
+                    AnalyticsUiState.DayRange.SPECIFIC_MONTH -> Res.string.specific_month
+                    AnalyticsUiState.DayRange.SPECIFIC_YEAR -> Res.string.specific_year
+                    else -> Res.string.analytics_custom
+                }
             } else {
                 when (uiState.dayRange) {
                     AnalyticsUiState.DayRange.LAST_7_DAYS -> Res.string.last_7_days
@@ -593,21 +601,32 @@ private fun DayRangePill(
                     AnalyticsUiState.DayRange.THIS_YEAR -> Res.string.this_year
                     AnalyticsUiState.DayRange.THIS_MONTH -> Res.string.this_month
                     AnalyticsUiState.DayRange.ALL_TIME -> Res.string.all_time
+                    AnalyticsUiState.DayRange.SPECIFIC_DAY -> Res.string.specific_day
+                    AnalyticsUiState.DayRange.SPECIFIC_MONTH -> Res.string.specific_month
+                    AnalyticsUiState.DayRange.SPECIFIC_YEAR -> Res.string.specific_year
                 }
             },
         )
-    if (pickingDates) {
-        // A custom range opens on itself; otherwise the picker starts on this month, not on the
-        // preset on screen ("This year" opened with the whole year selected).
+    if (pickingDates || pickingSpecificRange != null) {
         val today = remember { now().date }
+        val specific = pickingSpecificRange
         AnalyticsDateRangeDialog(
-            initialStart = uiState.customRange?.start ?: LocalDate(today.year, today.month, 1),
-            initialEnd = uiState.customRange?.end ?: today,
+            initialStart = if (specific != null) today else
+                uiState.customRange?.start ?: LocalDate(today.year, today.month, 1),
+            initialEnd = if (specific != null) today else uiState.customRange?.end ?: today,
             onPick = { start, end ->
-                pickingDates = false
-                onPickCustom(start, end)
+                if (specific != null) {
+                    pickingSpecificRange = null
+                    onPickSpecific(specific, start)
+                } else {
+                    pickingDates = false
+                    onPickCustom(start, end)
+                }
             },
-            onDismiss = { pickingDates = false },
+            onDismiss = {
+                pickingDates = false
+                pickingSpecificRange = null
+            },
         )
     }
     Box(modifier) {
@@ -643,13 +662,22 @@ private fun DayRangePill(
                                     AnalyticsUiState.DayRange.THIS_YEAR -> Res.string.this_year
                                     AnalyticsUiState.DayRange.THIS_MONTH -> Res.string.this_month
                                     AnalyticsUiState.DayRange.ALL_TIME -> Res.string.all_time
+                                    AnalyticsUiState.DayRange.SPECIFIC_DAY -> Res.string.specific_day
+                                    AnalyticsUiState.DayRange.SPECIFIC_MONTH -> Res.string.specific_month
+                                    AnalyticsUiState.DayRange.SPECIFIC_YEAR -> Res.string.specific_year
                                 },
                             ),
                             style = typo().labelSmall,
                         )
                     },
                     onClick = {
-                        onPick(range)
+                        when (range) {
+                            AnalyticsUiState.DayRange.SPECIFIC_DAY,
+                            AnalyticsUiState.DayRange.SPECIFIC_MONTH,
+                            AnalyticsUiState.DayRange.SPECIFIC_YEAR,
+                            -> pickingSpecificRange = range
+                            else -> onPick(range)
+                        }
                         expanded = false
                     },
                 )
