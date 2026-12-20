@@ -5,7 +5,7 @@ on:
   # Ignore workflow-only edits so configuring this trigger does not start a build by itself.
   push:
     branches:
-      - Ultimate-SimpMusic-2.9
+      - "Ultimate-SimpMusic-2.9"
     paths-ignore:
       - ".github/workflows/android.yml"
   workflow_dispatch:
