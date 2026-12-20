@@ -86,6 +86,8 @@ class PlaylistViewModel(
 
     private var _tracks = MutableStateFlow<List<Track>>(emptyList())
     val tracks: StateFlow<List<Track>> = _tracks
+    private val _youtubePlaylistEntries = MutableStateFlow<List<Pair<Track, String>>>(emptyList())
+    val youtubePlaylistEntries: StateFlow<List<Pair<Track, String>>> = _youtubePlaylistEntries
 
     private var _tracksListState = MutableStateFlow<ListState>(ListState.IDLE)
     val tracksListState: StateFlow<ListState> = _tracksListState
@@ -674,6 +676,39 @@ class PlaylistViewModel(
                     viewModelScope.launch {
                         downloadUtils.downloadTrack(it.videoId, it.title, it.thumbnails?.lastOrNull()?.url ?: "")
                     }
+                }
+            }
+        }
+    }
+
+    fun loadYouTubePlaylistEntries(playlistId: String) {
+        viewModelScope.launch {
+            playlistRepository.getYouTubePlaylistFullTracksWithSetVideoId(playlistId).collectLatest { result ->
+                when (result) {
+                    is Resource.Success -> _youtubePlaylistEntries.value = result.data.orEmpty()
+                    is Resource.Error -> makeToast(result.message ?: getString(Res.string.error))
+                }
+            }
+        }
+    }
+
+    fun removeYouTubePlaylistEntry(playlistId: String, entryIndex: Int) {
+        viewModelScope.launch {
+            val entry = _youtubePlaylistEntries.value.getOrNull(entryIndex) ?: run {
+                makeToast(getString(Res.string.error))
+                return@launch
+            }
+            playlistRepository.removeYouTubePlaylistItem(playlistId, entry.first.videoId, entry.second).collectLatest { result ->
+                when (result) {
+                    is Resource.Success -> {
+                        makeToast(result.data ?: getString(Res.string.synced))
+                        _youtubePlaylistEntries.update { entries -> entries.toMutableList().also { it.removeAt(entryIndex) } }
+                        // Reload the authoritative playlist after the remote mutation. This also keeps
+                        // the visible order correct if YouTube normalized the playlist response.
+                        getData(playlistId)
+                        loadYouTubePlaylistEntries(playlistId)
+                    }
+                    is Resource.Error -> makeToast(result.message ?: getString(Res.string.error))
                 }
             }
         }
