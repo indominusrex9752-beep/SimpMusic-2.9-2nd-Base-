@@ -156,6 +156,7 @@ import kotlinx.coroutines.delay
 // DataStore key for the kotlin-footguns star prompt. Cleared on every version bump,
 // so the ask comes back after an update - same policy as OPEN_APP_TIME.
 const val FOOTGUNS_STAR_KEY = "footguns_starred"
+private const val PINNED_YOUTUBE_PLAYLISTS_KEY = "v21_pinned_youtube_playlists"
 
 /** How long one lyrics source may take. */
 private val LYRICS_SOURCE_TIMEOUT = 12.seconds
@@ -184,6 +185,13 @@ class SharedViewModel(
     var showedUpdateDialog: Boolean = false
 
     private val appIdentity: AppIdentity by inject()
+
+    // Home playlist pins are a local preference, deliberately separate from Library Sync.
+    private val pinnedYouTubePlaylistIdsFlow: Flow<List<String>> =
+        dataStoreManager.getString(PINNED_YOUTUBE_PLAYLISTS_KEY)
+            .map { stored ->
+                stored.orEmpty().lineSequence().filter { it.isNotBlank() }.distinct().toList()
+            }.distinctUntilChanged()
 
     private val _isCheckingUpdate = MutableStateFlow(false)
     val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate
@@ -1064,6 +1072,22 @@ class SharedViewModel(
     // the next time it composes and clears the request.
     private val _libraryTabRequest = MutableStateFlow<LibraryChipType?>(null)
     val libraryTabRequest: StateFlow<LibraryChipType?> = _libraryTabRequest.asStateFlow()
+
+    fun getPinnedYouTubePlaylistIds(): Flow<List<String>> = pinnedYouTubePlaylistIdsFlow
+
+    fun setYouTubePlaylistPinned(id: String, pinned: Boolean) {
+        if (id.isBlank()) return
+        viewModelScope.launch {
+            val current = pinnedYouTubePlaylistIdsFlow.first()
+            val updated =
+                if (pinned) {
+                    current.filterNot { it == id } + id
+                } else {
+                    current.filterNot { it == id }
+                }
+            dataStoreManager.putString(PINNED_YOUTUBE_PLAYLISTS_KEY, updated.joinToString("\n"))
+        }
+    }
 
     fun requestLibraryTab(tab: LibraryChipType?) {
         _libraryTabRequest.value = tab
