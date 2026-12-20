@@ -1300,22 +1300,14 @@ fun HomeScreen(
                                     backdrop = chipBackdrop,
                                 )
                             }
+                            if (!createPinned) {
+                                Box(Modifier.padding(start = 8.dp)) { createActions() }
+                            }
                         }
                     }
-                    // Keep manual sync immediately before Create on every layout.
-                    // Only mood chips scroll; Sync and Create remain pinned.
-                    Box(Modifier.padding(start = 8.dp)) {
-                        LiquidGlassIconButton(
-                            backdrop = chipBackdrop,
-                            imageVector = SimpIcons.Sync,
-                            modifier = Modifier.size(48.dp).semantics {
-                                contentDescription = "SimpCloud sync"
-                            },
-                        ) {
-                            startCloudSync()
-                        }
+                    if (createPinned) {
+                        Box(Modifier.padding(start = 8.dp, end = 16.dp)) { createActions() }
                     }
-                    Box(Modifier.padding(start = 8.dp, end = 16.dp)) { createActions() }
                 }
             }
         }
