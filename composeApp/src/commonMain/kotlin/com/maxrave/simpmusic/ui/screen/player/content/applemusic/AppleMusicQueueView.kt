@@ -41,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -193,9 +192,11 @@ internal fun AppleMusicQueueView(
         }
 
         // Endless/radio queues page in as you scroll — same trigger QueueBottomSheet uses.
-        val loadMoreState by remember {
-            derivedStateOf { musicServiceHandler.queueData.value?.queueState ?: QueueData.StateSource.STATE_CREATED }
-        }
+        // Collect the service StateFlow: reading queueData.value inside remember/derivedStateOf
+        // does not subscribe Compose to queue-state changes, so the old loader could remain stuck
+        // on STATE_CREATED and never request the next page.
+        val queueData by musicServiceHandler.queueData.collectAsStateWithLifecycle()
+        val loadMoreState = queueData?.queueState ?: QueueData.StateSource.STATE_CREATED
         val shouldLoadMore by remember {
             derivedStateOf {
                 val layoutInfo = lazyListState.layoutInfo
@@ -203,9 +204,12 @@ internal fun AppleMusicQueueView(
                 lastVisibleItem.index >= layoutInfo.totalItemsCount - 3 && layoutInfo.totalItemsCount > 0
             }
         }
-        LaunchedEffect(Unit) {
-            snapshotFlow { shouldLoadMore }
-                .collect { if (it && loadMoreState == QueueData.StateSource.STATE_INITIALIZED) musicServiceHandler.loadMore() }
+        // Re-check both conditions whenever the list approaches its end OR the service finishes
+        // loading a page. This also allows another page to load while the viewport stays at the end.
+        LaunchedEffect(shouldLoadMore, loadMoreState) {
+            if (shouldLoadMore && loadMoreState == QueueData.StateSource.STATE_INITIALIZED) {
+                musicServiceHandler.loadMore()
+            }
         }
         var overscrollJob by remember { mutableStateOf<Job?>(null) }
 
