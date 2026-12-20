@@ -67,6 +67,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -211,6 +212,7 @@ import io.ktor.http.Url
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -373,6 +375,8 @@ fun HomeScreen(
     // Home's own lifecycle: RESUMED only while it is the screen in front (not mid-transition to another
     // tab, not behind a system prompt). On Desktop STARTED means its window is showing.
     val homeLifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    var hasEnteredHome by rememberSaveable { mutableStateOf(false) }
+    var lastForegroundRefreshMs by rememberSaveable { mutableLongStateOf(0L) }
     // The language part of the BCP 47 tag: Android's Locale.language still reports the legacy "in"
     // for Indonesian and "iw" for Hebrew, while the config is keyed "id" and "he".
     val language = Locale.current.toLanguageTag().substringBefore('-')
@@ -476,9 +480,24 @@ fun HomeScreen(
 
     val onRefresh: () -> Unit = {
         isRefreshing = true
+        lastForegroundRefreshMs = Clock.System.now().toEpochMilliseconds()
         viewModel.getHomeItemList(params)
         libraryViewModel.getYouTubePlaylist()
         Logger.w("HomeScreen", "onRefresh")
+    }
+    // Home's ViewModel fetches on initial creation. On later foreground entries, refresh once,
+    // with a cooldown so tab transitions and system prompts cannot create a request storm.
+    LaunchedEffect(homeLifecycle) {
+        val foregroundState = if (getPlatform() == Platform.Desktop) Lifecycle.State.STARTED else Lifecycle.State.RESUMED
+        if (homeLifecycle.isAtLeast(foregroundState)) {
+            val nowMs = Clock.System.now().toEpochMilliseconds()
+            if (hasEnteredHome && nowMs - lastForegroundRefreshMs >= 30_000L) {
+                lastForegroundRefreshMs = nowMs
+                viewModel.getHomeItemList(params)
+                libraryViewModel.getYouTubePlaylist()
+            }
+            hasEnteredHome = true
+        }
     }
     LaunchedEffect(key1 = reloadDestination) {
         if (reloadDestination == HomeDestination::class) {
