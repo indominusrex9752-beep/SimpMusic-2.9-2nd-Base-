@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
+import com.maxrave.simpmusic.expect.shareImage
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
 import com.maxrave.simpmusic.extension.LeftToRight
@@ -109,6 +110,7 @@ import com.maxrave.simpmusic.ui.component.EndOfPage
 import com.maxrave.simpmusic.ui.component.FiveImagesComponent
 import com.maxrave.simpmusic.ui.component.ImageData
 import com.maxrave.simpmusic.ui.component.LiquidGlassIconButton
+import com.maxrave.simpmusic.ui.component.LiquidGlassContainer
 import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.SectionHeaderButton
 import com.maxrave.simpmusic.ui.component.SongFullWidthItems
@@ -136,6 +138,8 @@ import com.maxrave.simpmusic.viewModel.WrappedUiState
 import com.maxrave.simpmusic.viewModel.WrappedViewModel
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.stringResource
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import com.maxrave.domain.extension.now
@@ -210,6 +214,7 @@ fun AnalyticsScreen(
     val screenSizeInfo = getScreenSizeInfo()
     val uiState by analyticsViewModel.analyticsUIState.collectAsStateWithLifecycle()
     val accountName by analyticsViewModel.accountName.collectAsStateWithLifecycle()
+    val exportScope = rememberCoroutineScope()
     // Genres of the period on screen, and the lookup of its songs never asked. Run here and not by
     // the view model: Library's lists create the same view model, and leaving this screen (or
     // changing the period) must cancel the lookup.
@@ -549,6 +554,28 @@ fun AnalyticsScreen(
                     modifier = Modifier.size(48.dp).semantics { contentDescription = receiptLabel },
                 ) {
                     showReceipt = true
+                }
+            }
+            LiquidGlassContainer(
+                backdrop = headerBackdrop,
+                modifier = Modifier.size(48.dp),
+                shape = RoundedCornerShape(24.dp),
+                highlight = Highlight(width = 1.dp),
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp)).clickable {
+                        exportScope.launch {
+                            shareImage(
+                                bytes = analyticsCsv(uiState, accountName).encodeToByteArray(),
+                                fileName = "simpmusic-insights.csv",
+                                chooserTitle = "Share listening report",
+                                mimeType = "text/csv",
+                            )
+                        }
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("CSV", style = typo().labelMedium, color = Color.White)
                 }
             }
             DayRangePill(
@@ -1330,6 +1357,44 @@ private fun MilestonesSection(
                 MilestoneCard(milestone, Modifier.weight(1f).fillMaxHeight())
             }
         }
+    }
+}
+
+private fun csvCell(value: Any?): String {
+    val quote = 34.toChar()
+    val escaped = value?.toString().orEmpty().replace(quote.toString(), "$quote$quote")
+    return "$quote$escaped$quote"
+}
+
+private fun analyticsCsv(
+    state: AnalyticsUiState,
+    accountName: String?,
+): String = buildString {
+    appendLine("section,rank,title,artist_or_detail,id,plays,seconds")
+    fun row(vararg values: Any?) {
+        appendLine(values.joinToString(",") { csvCell(it) })
+    }
+    row("report", "", "account", accountName)
+    row("report", "", "period_start", state.periodStart)
+    row("report", "", "period_end", state.periodEnd)
+    state.stats.data?.let { stats ->
+        row("summary", "", "plays", "", "", stats.plays)
+        row("summary", "", "listened_seconds", "", "", stats.listenedSeconds)
+        row("summary", "", "distinct_tracks", "", "", stats.distinctTracks)
+        row("summary", "", "distinct_albums", "", "", stats.distinctAlbums)
+        row("summary", "", "distinct_artists", "", "", stats.distinctArtists)
+        row("summary", "", "new_artists", "", "", stats.newArtists)
+        row("summary", "", "active_days", "", "", stats.activeDays)
+        row("summary", "", "busiest_day", stats.busiestDay, "", stats.busiestDayPlays)
+    }
+    state.topTracks.data.orEmpty().forEachIndexed { index, (plays, song) ->
+        row("track", index + 1, song.title, song.artistName?.connectArtists(), song.videoId, plays.playCount, plays.totalListeningTime)
+    }
+    state.topArtists.data.orEmpty().forEachIndexed { index, (plays, artist) ->
+        row("artist", index + 1, artist.name, "", artist.channelId, plays.playCount)
+    }
+    state.topAlbums.data.orEmpty().forEachIndexed { index, (plays, album) ->
+        row("album", index + 1, album.title, album.artistName?.joinToString(" & "), album.browseId, plays.playCount)
     }
 }
 
