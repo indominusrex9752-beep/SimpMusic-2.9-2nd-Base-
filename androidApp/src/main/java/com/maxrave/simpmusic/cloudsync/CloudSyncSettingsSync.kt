@@ -116,7 +116,6 @@ class CloudSyncSettingsSync(
             val remoteTime = remote.optString("updated_at").takeIf { it.isNotBlank() }
             val merged = JSONObject(remoteSettings.toString())
             var shouldUpload = false
-            var shouldDownload = false
 
             if (base == null) {
                 // On a device's first sync, the existing cloud value is authoritative.
@@ -127,8 +126,6 @@ class CloudSyncSettingsSync(
                     if (remoteValue == null && localValue != null) {
                         merged.put(key, JSONObject(localValue.toString()))
                         shouldUpload = true
-                    } else if (!sameValue(localValue, remoteValue)) {
-                        shouldDownload = true
                     }
                 }
             } else {
@@ -148,9 +145,9 @@ class CloudSyncSettingsSync(
                         localChanged && remoteChanged -> {
                             // Both sides changed differently. Keep the remote value so a
                             // stale local copy cannot overwrite another device's newer value.
-                            if (!sameValue(localValue, remoteValue)) shouldDownload = true
+                            if (!sameValue(localValue, remoteValue)) shouldUpload = true
                         }
-                        !localChanged && remoteChanged -> shouldDownload = true
+                        !localChanged && remoteChanged -> Unit
                     }
                 }
             }
@@ -178,7 +175,7 @@ class CloudSyncSettingsSync(
             // Apply only where the local value is still the one we reconciled. If the user
             // changes a setting while the network request is in flight, preserve that edit;
             // saving the merged cloud state as the base makes the next sync upload it.
-            val appliedRemoteValues = applySnapshot(category, merged, allowed, expectedLocal = local)
+            val appliedRemoteValues = applySnapshot(merged, allowed, expectedLocal = local)
             saveSnapshot(userId, category, merged, resultingRemoteTime)
             return CategoryResult(
                 uploaded = insertedCategory || shouldUpload,
@@ -268,7 +265,6 @@ class CloudSyncSettingsSync(
     }
 
     private suspend fun applySnapshot(
-        category: String,
         snapshot: JSONObject,
         allowed: Set<String>,
         expectedLocal: JSONObject,
