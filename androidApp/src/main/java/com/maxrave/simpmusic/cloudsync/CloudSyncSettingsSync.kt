@@ -21,9 +21,12 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
 import java.time.Instant
 
 data class CloudSettingsSyncResult(
@@ -52,6 +55,11 @@ class CloudSyncSettingsSync(
     private val statePrefs = context.applicationContext
         .getSharedPreferences("simpcloud_settings_state", Context.MODE_PRIVATE)
     private val mutex = Mutex()
+    private val httpClient = OkHttpClient.Builder()
+        .connectTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .readTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .writeTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .build()
 
     suspend fun syncNow(): CloudSettingsSyncResult = mutex.withLock {
         withContext(Dispatchers.IO) {
@@ -342,34 +350,25 @@ class CloudSyncSettingsSync(
         body: String? = null,
         prefer: String? = null,
     ): String = withContext(Dispatchers.IO) {
-        val connection = URL("${BuildKonfig.supabaseUrl.trimEnd('/')}/rest/v1/$path")
-            .openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = method
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
-            connection.setRequestProperty("apikey", BuildKonfig.supabasePublishableKey)
-            connection.setRequestProperty("Authorization", "Bearer $token")
-            connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("Content-Type", "application/json")
-            prefer?.let { connection.setRequestProperty("Prefer", it) }
-            if (body != null) {
-                connection.doOutput = true
-                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            }
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (status !in 200..299) {
-                val detail = runCatching { JSONObject(response).optString("message") }.getOrNull()
+        val requestBuilder = Request.Builder()
+            .url("${BuildKonfig.supabaseUrl.trimEnd('/')}/rest/v1/$path")
+            .header("apikey", BuildKonfig.supabasePublishableKey)
+            .header("Authorization", "Bearer $token")
+            .header("Accept", "application/json")
+            .header("Content-Type", "application/json")
+        prefer?.let { requestBuilder.header("Prefer", it) }
+        val requestBody = body?.toRequestBody(JSON_MEDIA_TYPE)
+        val request = requestBuilder.method(method, requestBody).build()
+        httpClient.newCall(request).execute().use { response ->
+            val responseText = response.body.string()
+            if (!response.isSuccessful) {
+                val detail = runCatching { JSONObject(responseText).optString("message") }.getOrNull()
                 throw IOException(
-                    "Settings sync failed ($status): " +
-                        (detail?.takeIf { it.isNotBlank() } ?: response.take(180)),
+                    "Settings sync failed (${response.code}): " +
+                        (detail?.takeIf { it.isNotBlank() } ?: responseText.take(180)),
                 )
             }
-            response
-        } finally {
-            connection.disconnect()
+            responseText
         }
     }
 
@@ -383,6 +382,7 @@ class CloudSyncSettingsSync(
     private companion object {
         const val KEY_DEVICE = "device_key"
         const val TIMEOUT_MS = 20_000
+        val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         const val MAX_CONFLICT_RETRIES = 3
 
         val CATEGORIES = listOf(
