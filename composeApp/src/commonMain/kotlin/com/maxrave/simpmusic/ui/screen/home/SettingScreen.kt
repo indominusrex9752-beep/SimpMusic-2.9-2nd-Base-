@@ -701,6 +701,8 @@ fun SettingScreen(
     var showLyricsSources by rememberSaveable { mutableStateOf(false) }
     val blockedContent by blockedContentViewModel.blocked.collectAsStateWithLifecycle()
     var showBlockedContent by rememberSaveable { mutableStateOf(false) }
+    val notInterestedItems by sharedViewModel.getNotInterestedItems().collectAsStateWithLifecycle(initialValue = emptyList())
+    var showNotInterestedItems by rememberSaveable { mutableStateOf(false) }
     val skipDislikedSongs by viewModel.skipDislikedSongs.collectAsStateWithLifecycle()
     val pauseWhenMuted by viewModel.pauseWhenMuted.collectAsStateWithLifecycle()
     val resumeLongTracks by viewModel.resumeLongTracks.collectAsStateWithLifecycle()
@@ -1548,6 +1550,38 @@ fun SettingScreen(
                         smallSubtitle = true,
                         onClick = { showBlockedContent = true },
                     )
+                    SettingItem(
+                        title = stringResource(Res.string.not_interested),
+                        subtitle =
+                            if (notInterestedItems.isEmpty()) {
+                                stringResource(Res.string.no_not_interested_items)
+                            } else {
+                                stringResource(Res.string.not_interested_count, notInterestedItems.size)
+                            },
+                        smallSubtitle = true,
+                        onClick = { showNotInterestedItems = !showNotInterestedItems },
+                    )
+                    AnimatedVisibility(visible = showNotInterestedItems) {
+                        Column {
+                            if (notInterestedItems.isEmpty()) {
+                                Text(
+                                    text = stringResource(Res.string.no_not_interested_items),
+                                    style = typo().bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                            } else {
+                                notInterestedItems.forEach { item ->
+                                    SettingItem(
+                                        title = item.title,
+                                        subtitle = stringResource(Res.string.restore_recommendation, item.kind),
+                                        smallSubtitle = true,
+                                        onClick = { sharedViewModel.restoreNotInterestedItem(item.id) },
+                                    )
+                                }
+                            }
+                        }
+                    }
                     SettingItem(
                         title = stringResource(Res.string.sync_follow_to_youtube),
                         subtitle = stringResource(Res.string.sync_follow_to_youtube_description),
