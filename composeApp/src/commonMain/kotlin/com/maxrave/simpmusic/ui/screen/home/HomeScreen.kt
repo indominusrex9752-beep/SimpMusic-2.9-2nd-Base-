@@ -297,8 +297,10 @@ fun HomeScreen(
     val homeYouTubePlaylists =
         remember(youTubeLibraryPlaylists.data, pinnedYouTubePlaylistIds) {
             youTubeLibraryPlaylists.data.orEmpty()
-                .filterNot { playlist ->
-                    playlist.browseId == "LM" || playlist.title.equals("Liked Music", ignoreCase = true)
+                .filter { playlist ->
+                    playlist.isMusicPlaylist &&
+                        playlist.browseId != "LM" &&
+                        !playlist.title.equals("Liked Music", ignoreCase = true)
                 }
                 .sortedByDescending { it.browseId in pinnedYouTubePlaylistIds }
         }
