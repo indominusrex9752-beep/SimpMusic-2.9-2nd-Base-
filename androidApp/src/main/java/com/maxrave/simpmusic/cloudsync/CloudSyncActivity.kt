@@ -37,6 +37,7 @@ import org.koin.android.ext.android.inject
 class CloudSyncActivity : AppCompatActivity() {
     private val cloudSyncAuth: CloudSyncAuth by inject()
     private val playbackSync: CloudSyncPlaybackSync by inject()
+    private val settingsSync: CloudSyncSettingsSync by inject()
     private val emailState = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,7 +48,7 @@ class CloudSyncActivity : AppCompatActivity() {
             val scope = rememberCoroutineScope()
             var busy by remember { mutableStateOf(false) }
             var error by remember { mutableStateOf<String?>(null) }
-            var status by remember { mutableStateOf("Listening history has not been synced yet.") }
+            var status by remember { mutableStateOf("SimpCloud has not been synced yet.") }
             val email = emailState.value
 
             MaterialTheme {
@@ -130,7 +131,8 @@ class CloudSyncActivity : AppCompatActivity() {
                                                 busy = true
                                                 try {
                                                     val result = playbackSync.syncNow()
-                                                    status = "Sync complete: ${result.uploaded} new plays uploaded, ${result.downloaded} plays downloaded."
+                                                    val settings = settingsSync.syncNow()
+                                                    status = "Sync complete: ${result.uploaded} new plays uploaded, ${result.downloaded} plays downloaded; ${settings.uploadedCategories} settings categories uploaded and ${settings.downloadedCategories} applied from cloud."
                                                 } catch (cancel: CancellationException) {
                                                     throw cancel
                                                 } catch (failure: Exception) {
@@ -143,7 +145,7 @@ class CloudSyncActivity : AppCompatActivity() {
                                         enabled = !busy,
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
-                                        Text("Sync listening history")
+                                        Text("Sync SimpCloud")
                                     }
                                     Text(status, style = MaterialTheme.typography.bodySmall)
                                     OutlinedButton(
@@ -182,7 +184,7 @@ class CloudSyncActivity : AppCompatActivity() {
                         }
 
                         Text(
-                            "SimpCloud uses your Google identity for account sign-in. It does not upload YouTube cookies or passwords. Automatic listening-history sync is scheduled at app launch and periodically when a network is available. Settings synchronization will be added separately.",
+                            "SimpCloud uses your Google identity for account sign-in. It does not upload YouTube cookies or passwords. Automatic listening-history and approved settings sync is scheduled at app launch and periodically when a network is available. Sensitive credentials and provider tokens are excluded.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
