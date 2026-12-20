@@ -133,6 +133,16 @@ class CloudSyncSettingsSync(
                     val baseValue = base.optJSONObject(key)
                     val localValue = local.optJSONObject(key)
                     val remoteValue = remoteSettings.optJSONObject(key)
+
+                    // The legacy V22 writer does not know these two newer custom keys.
+                    // If it replaces the category JSON, treat their disappearance as an
+                    // unsupported-field drop, not as a deliberate remote deletion.
+                    if (key in V23_ONLY_KEYS && remoteValue == null && localValue != null) {
+                        putValue(merged, key, localValue)
+                        shouldUpload = true
+                        continue
+                    }
+
                     val localChanged = !sameValue(localValue, baseValue)
                     val remoteChanged = !sameValue(remoteValue, baseValue)
 
@@ -400,6 +410,7 @@ class CloudSyncSettingsSync(
         const val TIMEOUT_MS = 20_000
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         const val MAX_CONFLICT_RETRIES = 3
+        val V23_ONLY_KEYS = setOf("liquid_glass_tint", "system_font")
 
         val CATEGORIES = listOf(
             "audio_effects",
