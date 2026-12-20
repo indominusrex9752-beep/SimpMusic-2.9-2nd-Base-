@@ -128,7 +128,7 @@ import com.maxrave.domain.utils.toTrack
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.openUrl
-import com.maxrave.simpmusic.expect.openCloudSyncSettings
+import com.maxrave.simpmusic.expect.startCloudSync
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
 import com.maxrave.simpmusic.expect.ui.HorizontalScrollBar
 import com.maxrave.simpmusic.expect.ui.VerticalScrollBar
@@ -1218,7 +1218,6 @@ fun HomeScreen(
                 // strip, so at rest Create sits at the right edge, and a Mood that opens wide pushes it
                 // along instead of sliding under it. On Desktop and in landscape Create stays put at the
                 // right edge, like the avatar.
-                val createPinned = getPlatform() == Platform.Desktop || getScreenSizeInfo().let { it.wDP >= it.hDP }
                 val chipHeadFade by animateFloatAsState(if (chipRowState.canScrollBackward) 1f else 0f)
                 val chipTailFade by animateFloatAsState(if (chipRowState.canScrollForward) 1f else 0f)
                 // Notifications moved into the avatar menu, Listen Together into the Create sheet.
@@ -1256,7 +1255,7 @@ fun HomeScreen(
                                     .mouseDragScroll(chipRowState)
                                     .horizontalScroll(chipRowState)
                                     .widthIn(min = maxWidth)
-                                    .padding(end = if (createPinned) 0.dp else 16.dp),
+                                    .padding(end = 16.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -1287,14 +1286,10 @@ fun HomeScreen(
                                     backdrop = chipBackdrop,
                                 )
                             }
-                            if (!createPinned) {
-                                Box(Modifier.padding(start = 8.dp)) { createActions() }
-                            }
                         }
                     }
-                    // Keep SimpCloud reachable on narrow portrait layouts too. The mood chip
-                    // strip scrolls horizontally; placing Sync inside it hid the shortcut beyond
-                    // the right edge on phones. Pin Sync between the strip and Create instead.
+                    // Keep manual sync immediately before Create on every layout.
+                    // Only mood chips scroll; Sync and Create remain pinned.
                     Box(Modifier.padding(start = 8.dp)) {
                         LiquidGlassIconButton(
                             backdrop = chipBackdrop,
@@ -1303,12 +1298,10 @@ fun HomeScreen(
                                 contentDescription = "SimpCloud sync"
                             },
                         ) {
-                            openCloudSyncSettings()
+                            startCloudSync()
                         }
                     }
-                    if (createPinned) {
-                        Box(Modifier.padding(start = 8.dp, end = 16.dp)) { createActions() }
-                    }
+                    Box(Modifier.padding(start = 8.dp, end = 16.dp)) { createActions() }
                 }
             }
         }
