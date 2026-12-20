@@ -42,8 +42,10 @@ import com.maxrave.simpmusic.service.rss.RssFeedNotifyWork
 import com.maxrave.simpmusic.service.test.notification.NotifyWork
 import com.maxrave.simpmusic.utils.ComposeResUtils
 import com.maxrave.simpmusic.utils.VersionManager
+import com.maxrave.simpmusic.ui.component.LiquidGlassLook
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.koin.android.ext.android.inject
 import org.koin.core.context.loadKoinModules
@@ -277,8 +279,18 @@ class MainActivity : AppCompatActivity() {
         viewModel.getLocation()
 
         if (!BuildConfig.DEBUG) viewModel.checkOfficialBuild(packageName, signingCertSha256())
+        // Restore the persisted glass state before the first Compose frame. App's normal
+        // collectors remain live, so changing the setting still updates immediately afterwards.
+        val (initialLiquidGlassEnabled, initialLiquidGlassTint) = runBlocking {
+            dataStoreManager.enableLiquidGlass.first() to viewModel.getLiquidGlassTint().first()
+        }
+        LiquidGlassLook.tint = initialLiquidGlassTint
         setContent {
-            App(viewModel)
+            App(
+                viewModel = viewModel,
+                initialLiquidGlassEnabled = initialLiquidGlassEnabled,
+                initialLiquidGlassTint = initialLiquidGlassTint,
+            )
         }
     }
 
