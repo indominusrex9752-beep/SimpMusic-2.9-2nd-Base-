@@ -1017,6 +1017,8 @@ fun HomeScreen(
                                                         )
                                                     },
                                                 navController = navController,
+                                                sharedViewModel = sharedViewModel,
+                                                excludedRecommendationIds = excludedRecommendationIds,
                                                 viewModel = viewModel,
                                             )
                                         }
@@ -1494,6 +1496,8 @@ private fun HomeItem.isSongCardShelf(): Boolean =
 fun QuickPicks(
     homeItem: HomeItem,
     navController: NavController,
+    sharedViewModel: SharedViewModel = koinInject(),
+    excludedRecommendationIds: Set<String> = emptySet(),
     viewModel: HomeViewModel = koinViewModel(),
 ) {
     val lazyListState = rememberLazyGridState()

@@ -40,7 +40,12 @@ import simpmusic.composeapp.generated.resources.month_short_may
 import simpmusic.composeapp.generated.resources.month_short_nov
 import simpmusic.composeapp.generated.resources.month_short_oct
 import simpmusic.composeapp.generated.resources.month_short_sep
+import simpmusic.composeapp.generated.resources.this_month
 import simpmusic.composeapp.generated.resources.this_year
+import simpmusic.composeapp.generated.resources.all_time
+import simpmusic.composeapp.generated.resources.specific_day
+import simpmusic.composeapp.generated.resources.specific_month
+import simpmusic.composeapp.generated.resources.specific_year
 import simpmusic.composeapp.generated.resources.weekday_friday
 import simpmusic.composeapp.generated.resources.weekday_monday
 import simpmusic.composeapp.generated.resources.weekday_saturday
@@ -205,7 +210,12 @@ fun AnalyticsUiState.DayRange.labelRes(): StringResource =
         AnalyticsUiState.DayRange.LAST_7_DAYS -> Res.string.last_7_days
         AnalyticsUiState.DayRange.LAST_30_DAYS -> Res.string.last_30_days
         AnalyticsUiState.DayRange.LAST_90_DAYS -> Res.string.last_90_days
+        AnalyticsUiState.DayRange.THIS_MONTH -> Res.string.this_month
         AnalyticsUiState.DayRange.THIS_YEAR -> Res.string.this_year
+        AnalyticsUiState.DayRange.ALL_TIME -> Res.string.all_time
+        AnalyticsUiState.DayRange.SPECIFIC_DAY -> Res.string.specific_day
+        AnalyticsUiState.DayRange.SPECIFIC_MONTH -> Res.string.specific_month
+        AnalyticsUiState.DayRange.SPECIFIC_YEAR -> Res.string.specific_year
     }
 
 /**

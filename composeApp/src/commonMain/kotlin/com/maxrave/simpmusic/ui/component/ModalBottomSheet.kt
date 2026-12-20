@@ -83,6 +83,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import simpmusic.composeapp.generated.resources.share_as_image
 import com.maxrave.simpmusic.ui.icon.Photo
+import com.maxrave.simpmusic.ui.icon.PushPin
 import com.maxrave.simpmusic.ui.component.share.ShareItemSheet
 import com.maxrave.simpmusic.ui.component.share.ShareCardItem
 import simpmusic.composeapp.generated.resources.looking_up
@@ -3385,9 +3386,7 @@ fun PlaylistBottomSheet(
                 if (onTogglePinOnHome != null) {
                     ActionButton(
                         icon = SimpIcons.PushPin,
-                        textString = stringResource(
-                            if (isPinnedOnHome) Res.string.unpin_from_home else Res.string.pin_to_home,
-                        ),
+                        text = if (isPinnedOnHome) Res.string.unpin_from_home else Res.string.pin_to_home,
                     ) {
                         onTogglePinOnHome.invoke()
                         hideModalBottomSheet()
