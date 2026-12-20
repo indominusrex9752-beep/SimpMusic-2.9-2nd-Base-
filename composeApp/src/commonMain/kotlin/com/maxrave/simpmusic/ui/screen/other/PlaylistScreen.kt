@@ -271,7 +271,7 @@ fun PlaylistScreen(
     var currentItem by remember {
         mutableStateOf<Track?>(null)
     }
-    var currentTrackIndex by rememberSaveable { mutableIntStateOf(-1) }
+    var currentTrackIndex by rememberSaveable { mutableStateOf(-1) }
 
     var itemBottomSheetShow by remember {
         mutableStateOf(false)
@@ -1089,7 +1089,7 @@ fun PlaylistScreen(
                                         forceDark = true,
                                         isPlaying = false,
                                         track = item,
-                                        onMoreClickListener = { onItemMoreClick(it) },
+                                        onMoreClickListener = { onItemMoreClick(it, tracks.indexOfFirst { track -> track === item }) },
                                         onClickListener = {
                                             Logger.w("PlaylistScreen", "index: $index")
                                             onPlaylistItemClick(it)
