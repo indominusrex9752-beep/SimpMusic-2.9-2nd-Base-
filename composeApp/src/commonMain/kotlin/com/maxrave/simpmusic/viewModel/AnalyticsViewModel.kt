@@ -150,17 +150,29 @@ class AnalyticsViewModel(
             val start = end.minus(DatePeriod(days = length - 1))
             return start.atTime(0, 0) to end.endOfDayInclusive()
         }
-        return if (dayRange == AnalyticsUiState.DayRange.THIS_YEAR) {
-            val year = today.year - offset
-            val start = LocalDate(year, 1, 1)
-            // The current year stops at today; an earlier one runs to its own 31 December.
-            val end = if (offset == 0) today else LocalDate(year, 12, 31)
-            start.atTime(0, 0) to end.atTime(23, 59, 59)
-        } else {
-            val length = dayRange.lengthInDays
-            val end = today.minus(DatePeriod(days = offset * length))
-            val start = end.minus(DatePeriod(days = length - 1))
-            start.atTime(0, 0) to end.atTime(23, 59, 59)
+        return when (dayRange) {
+            AnalyticsUiState.DayRange.THIS_YEAR -> {
+                val year = today.year - offset
+                val start = LocalDate(year, 1, 1)
+                val end = if (offset == 0) today else LocalDate(year, 12, 31)
+                start.atTime(0, 0) to end.endOfDayInclusive()
+            }
+            AnalyticsUiState.DayRange.THIS_MONTH -> {
+                val start = LocalDate(today.year, today.month, 1)
+                    .minus(DatePeriod(months = offset))
+                val end = if (offset == 0) today else
+                    start.plus(DatePeriod(months = 1)).minus(DatePeriod(days = 1))
+                start.atTime(0, 0) to end.endOfDayInclusive()
+            }
+            AnalyticsUiState.DayRange.ALL_TIME -> {
+                LocalDate(2026, 11, 1).atTime(0, 0) to today.endOfDayInclusive()
+            }
+            else -> {
+                val length = dayRange.lengthInDays
+                val end = today.minus(DatePeriod(days = offset * length))
+                val start = end.minus(DatePeriod(days = length - 1))
+                start.atTime(0, 0) to end.endOfDayInclusive()
+            }
         }
     }
 
@@ -209,13 +221,17 @@ class AnalyticsViewModel(
         periodStatsJob = viewModelScope.launch {
             _analyticsUIState.update { it.copy(stats = LocalResource.Loading()) }
             val (start, end) = rangeFor(dayRange, offset, custom)
-            val (prevStart, prevEnd) = rangeFor(dayRange, offset + 1, custom)
             val current = analyticsRepository.getPeriodStats(start, end)
-            val previous = analyticsRepository.getPeriodStats(prevStart, prevEnd)
+            val previous = if (dayRange == AnalyticsUiState.DayRange.ALL_TIME && custom == null) {
+                null
+            } else {
+                val (prevStart, prevEnd) = rangeFor(dayRange, offset + 1, custom)
+                analyticsRepository.getPeriodStats(prevStart, prevEnd).takeIf { !it.isEmpty }
+            }
             _analyticsUIState.update {
                 it.copy(
                     stats = LocalResource.Success(current),
-                    previousStats = previous.takeIf { p -> !p.isEmpty },
+                    previousStats = previous,
                 )
             }
         }
@@ -246,6 +262,9 @@ class AnalyticsViewModel(
 
     /** Step the window back ([delta] = -1) or forward ([delta] = +1). Never past the present. */
     fun stepPeriod(delta: Int) {
+        if (_analyticsUIState.value.dayRange == AnalyticsUiState.DayRange.ALL_TIME &&
+            _analyticsUIState.value.customRange == null
+        ) return
         val next = (_analyticsUIState.value.periodOffset - delta).coerceAtLeast(0)
         if (next == _analyticsUIState.value.periodOffset) return
         _analyticsUIState.update { it.copy(periodOffset = next) }
@@ -445,6 +464,35 @@ class AnalyticsViewModel(
             }
             val chartTypes =
                 when (dayRange) {
+                    AnalyticsUiState.DayRange.THIS_MONTH -> {
+                        val monthStart = LocalDate(endDate.year, endDate.month, 1)
+                        buildList {
+                            var weekEnd = endDate
+                            while (weekEnd >= monthStart) {
+                                val weekStart = maxOf(monthStart, weekEnd.minus(DatePeriod(days = 6)))
+                                add(AnalyticsUiState.ChartType.Week(weekStart, weekEnd))
+                                weekEnd = weekStart.minus(DatePeriod(days = 1))
+                            }
+                        }
+                    }
+                    AnalyticsUiState.DayRange.ALL_TIME -> {
+                        buildList {
+                            var monthStart = LocalDate(2026, 11, 1)
+                            while (monthStart <= endDate) {
+                                val nextMonth = monthStart.plus(DatePeriod(months = 1))
+                                val monthEnd = minOf(endDate, nextMonth.minus(DatePeriod(days = 1)))
+                                add(
+                                    AnalyticsUiState.ChartType.Month(
+                                        month = monthStart.month,
+                                        year = monthStart.year,
+                                        from = monthStart,
+                                        to = monthEnd,
+                                    ),
+                                )
+                                monthStart = nextMonth
+                            }
+                        }
+                    }
                     AnalyticsUiState.DayRange.LAST_7_DAYS -> {
                         (0 until 7).map {
                             AnalyticsUiState.ChartType.Day(
@@ -595,7 +643,7 @@ class AnalyticsViewModel(
     ) {
         val state = _analyticsUIState.value
         val startTime = start.atTime(0, 0)
-        val endTime = if (state.customRange != null) end.endOfDayInclusive() else end.atTime(23, 59, 59)
+        val endTime = end.endOfDayInclusive()
         // The previous period's genres must not stay beside this period's numbers, as the other
         // sections go back to loading too.
         _analyticsUIState.update { it.copy(genres = LocalResource.Loading(), genreLookupRemaining = 0) }
@@ -668,7 +716,8 @@ data class AnalyticsUiState(
     }
 
     /** True while the window is in the past, so the forward arrow has somewhere to go. */
-    val canStepForward: Boolean get() = periodOffset > 0
+    val canStepForward: Boolean get() = periodOffset > 0 &&
+        !(dayRange == DayRange.ALL_TIME && customRange == null)
 
     enum class DayRange(
         val lengthInDays: Int,
@@ -676,6 +725,8 @@ data class AnalyticsUiState(
         LAST_7_DAYS(7),
         LAST_30_DAYS(30),
         LAST_90_DAYS(90),
+        THIS_MONTH(31),
+        ALL_TIME(0),
 
         /** Length is unused — a year steps by calendar years, see rangeFor. */
         THIS_YEAR(365),
