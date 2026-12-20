@@ -1,6 +1,13 @@
 name: SimpMusic Debug APK V23 (Ultimate SimpMusic 2.9)
 
 on:
+  # Build automatically when source changes are pushed to the V23 development branch.
+  # Ignore workflow-only edits so configuring this trigger does not start a build by itself.
+  push:
+    branches:
+      - Ultimate-SimpMusic-2.9
+    paths-ignore:
+      - ".github/workflows/android.yml"
   workflow_dispatch:
 
 permissions:
