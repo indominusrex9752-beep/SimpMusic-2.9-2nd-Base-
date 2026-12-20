@@ -968,7 +968,7 @@
     <string name="import_result_skipped">%1$d entries were skipped because their song was missing from the file.</string>
     <string name="import_failed">Import failed</string>
     <string name="import_invalid_file">This file is not a valid SimpMusic import file. Convert your library at simpmusic.org first.</string>
-    <string name="analytics">Analytics</string>
+    <string name="analytics">Insights</string>
     <string name="select_all">Select all</string>
     <string name="n_selected">%1$d selected</string>
     <string name="n_songs_selected">%1$d songs selected</string>
