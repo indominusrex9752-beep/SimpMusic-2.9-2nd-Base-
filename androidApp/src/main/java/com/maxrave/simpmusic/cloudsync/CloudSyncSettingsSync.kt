@@ -92,7 +92,7 @@ class CloudSyncSettingsSync(
     ): CategoryResult {
         val allowed = KEYS_BY_CATEGORY.getValue(category)
         var remote = readCategory(userId, token, category)
-        var base = statePrefs.getString(snapshotKey(category), null)?.let {
+        var base = statePrefs.getString(snapshotKey(userId, category), null)?.let {
             runCatching { JSONObject(it) }.getOrNull()
         }
 
@@ -101,7 +101,7 @@ class CloudSyncSettingsSync(
         if (remote == null) {
             val local = snapshot(category)
             if (local.length() == 0) {
-                saveSnapshot(category, local, null)
+                saveSnapshot(userId, category, local, null)
                 return CategoryResult()
             }
             insertIfAbsent(category, local, userId, token, deviceKey)
@@ -178,7 +178,7 @@ class CloudSyncSettingsSync(
             // changes a setting while the network request is in flight, preserve that edit;
             // saving the merged cloud state as the base makes the next sync upload it.
             applySnapshot(category, merged, allowed, expectedLocal = local)
-            saveSnapshot(category, merged, resultingRemoteTime)
+            saveSnapshot(userId, category, merged, resultingRemoteTime)
             return CategoryResult(uploaded = shouldUpload, downloaded = shouldDownload)
         }
         throw IOException("SimpCloud settings kept changing on another device. Please retry.")
@@ -338,18 +338,19 @@ class CloudSyncSettingsSync(
         if (value == null) target.remove(key) else target.put(key, JSONObject(value.toString()))
     }
 
-    private fun saveSnapshot(category: String, snapshot: JSONObject, remoteTime: String?) {
+    private fun saveSnapshot(userId: String, category: String, snapshot: JSONObject, remoteTime: String?) {
         statePrefs.edit()
-            .putString(snapshotKey(category), snapshot.toString())
+            .putString(snapshotKey(userId, category), snapshot.toString())
             .apply {
-                if (remoteTime == null) remove(remoteKey(category))
-                else putString(remoteKey(category), remoteTime)
+                if (remoteTime == null) remove(remoteKey(userId, category))
+                else putString(remoteKey(userId, category), remoteTime)
             }
             .apply()
     }
 
-    private fun snapshotKey(category: String) = "snapshot_$category"
-    private fun remoteKey(category: String) = "remote_$category"
+    // Snapshot bases are account-scoped so another signed-in identity never reuses this baseline.
+    private fun snapshotKey(userId: String, category: String) = "snapshot_${userId}_$category"
+    private fun remoteKey(userId: String, category: String) = "remote_${userId}_$category"
 
     private suspend fun request(
         method: String,
