@@ -604,26 +604,14 @@ class AnalyticsViewModel(
                         }
 
                         is AnalyticsUiState.ChartType.Month -> {
+                            // Respect clipped first/last months in All Time and custom ranges.
+                            val (from, to) = it.inclusiveDays()
                             val startTimestamp =
-                                LocalDate(
-                                    year = it.year,
-                                    month = it.month.number,
-                                    day = 1,
-                                ).atStartOfDayIn(currentTimeZone).toLocalDateTime(currentTimeZone)
+                                from.atStartOfDayIn(currentTimeZone).toLocalDateTime(currentTimeZone)
                             val endTimestamp =
-                                if (it.month == kotlinx.datetime.Month.DECEMBER) {
-                                    LocalDate(
-                                        year = it.year + 1,
-                                        month = 1,
-                                        day = 1,
-                                    ).atStartOfDayIn(currentTimeZone).toLocalDateTime(currentTimeZone)
-                                } else {
-                                    LocalDate(
-                                        year = it.year,
-                                        month = it.month.number + 1,
-                                        day = 1,
-                                    ).atStartOfDayIn(currentTimeZone).toLocalDateTime(currentTimeZone)
-                                }
+                                to.plus(DatePeriod(days = 1))
+                                    .atStartOfDayIn(currentTimeZone)
+                                    .toLocalDateTime(currentTimeZone)
                             val count =
                                 analyticsRepository
                                     .getPlaybackEventCountInRange(
