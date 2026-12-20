@@ -82,6 +82,9 @@ class AnalyticsViewModel(
     // by the navigator's own "latest period" load, which [init] starts asynchronously and which can
     // therefore arrive after the range was set.
     private var rangePinned = false
+    // Prevent the asynchronous DataStore restore from replacing a selection made immediately
+    // after the Analytics screen becomes interactive.
+    private var rangeSelectionChanged = false
 
     init {
         getScrobblesCount()
@@ -107,10 +110,12 @@ class AnalyticsViewModel(
             } else {
                 null
             }
-            _analyticsUIState.update {
-                it.copy(dayRange = dayRange, customRange = customRange, periodOffset = 0)
+            if (!rangePinned && !rangeSelectionChanged) {
+                _analyticsUIState.update {
+                    it.copy(dayRange = dayRange, customRange = customRange, periodOffset = 0)
+                }
+                loadPeriod()
             }
-            loadPeriod()
         }
     }
 
@@ -564,6 +569,7 @@ class AnalyticsViewModel(
         end: LocalDate,
     ) {
         val (from, to) = if (start <= end) start to end else end to start
+        rangeSelectionChanged = true
         _analyticsUIState.update {
             it.copy(
                 customRange = AnalyticsUiState.CustomRange(from, to),
@@ -610,6 +616,7 @@ class AnalyticsViewModel(
     }
 
     fun setDayRange(dayRange: AnalyticsUiState.DayRange) {
+        rangeSelectionChanged = true
         // A different range length makes the old offset meaningless — three periods back at
         // 7 days is not three periods back at 90 — so switching always returns to the present.
         _analyticsUIState.update {
