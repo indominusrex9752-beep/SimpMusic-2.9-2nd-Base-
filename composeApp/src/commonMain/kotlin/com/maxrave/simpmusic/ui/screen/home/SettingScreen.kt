@@ -116,6 +116,7 @@ import com.maxrave.domain.utils.LocalResource
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.Platform
 import com.maxrave.simpmusic.expect.AppIconStyle
+import com.maxrave.simpmusic.expect.openCloudSyncSettings
 import com.maxrave.simpmusic.expect.currentAppIcon
 import com.maxrave.simpmusic.expect.setAppIcon
 import com.maxrave.simpmusic.expect.ui.DesktopMiniPlayerClearance
@@ -1354,6 +1355,11 @@ fun SettingScreen(
                             viewModel.getAllGoogleAccount()
                             showYouTubeAccountDialog = true
                         },
+                    )
+                    SettingItem(
+                        title = "SimpCloud Sync",
+                        subtitle = "Connect your Google account and sync listening history",
+                        onClick = { openCloudSyncSettings() },
                     )
                     SettingItem(
                         title = stringResource(Res.string.language),
