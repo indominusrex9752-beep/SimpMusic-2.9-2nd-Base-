@@ -181,6 +181,18 @@
                 <data android:scheme="simpmusic" />
             </intent-filter>
 
+            <!-- V23 SimpCloud OAuth callback. Kept separate from V22's simpmusic:// scheme. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:scheme="simpmusic29"
+                    android:host="auth-callback" />
+            </intent-filter>
+
             <!-- Last.fm auth callback. The scheme is fixed by the callback URL registered on the
                  Last.fm API account, so it is not "simpmusic". -->
             <intent-filter>
