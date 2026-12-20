@@ -868,16 +868,19 @@ fun HomeScreen(
                     }
                     LazyColumn(
                         state = scrollState,
-                        // The header is an overlay, not part of the list's measured content.
-                        // Keep the first shelf below it just as the loading shimmer already does.
-                        contentPadding = PaddingValues(
-                            top = with(LocalDensity.current) { topAppBarHeightPx.toDp() },
-                        ),
+                        // The overlay header is accounted for exactly once by the first content
+                        // item below. Applying contentPadding here as well double-offsets the
+                        // first Home shelf whenever the regular shelf spacer is present.
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (homeYouTubePlaylists.isNotEmpty()) {
                             item(key = "youtube_library_playlists") {
                                 Column(modifier = Modifier.fillMaxWidth()) {
+                                    Spacer(
+                                        Modifier.height(
+                                            with(LocalDensity.current) { topAppBarHeightPx.toDp() } + 8.dp,
+                                        ),
+                                    )
                                     Text(
                                         text = stringResource(Res.string.your_youtube_playlists),
                                         style = typo().headlineMedium,
@@ -979,9 +982,10 @@ fun HomeScreen(
                                         Modifier
                                             .padding(horizontal = 15.dp),
                                 ) {
-                                    if (index == 0) {
-                                        // The header's own height plus 8dp, so the first section does not
-                                        // sit right under the chips.
+                                    if (index == 0 && homeYouTubePlaylists.isEmpty()) {
+                                        // If the pinned playlist shelf is present it already owns
+                                        // the one top offset. Otherwise the first recommendation
+                                        // shelf starts below the overlaid Home header here.
                                         Spacer(
                                             Modifier.height(
                                                 with(LocalDensity.current) { topAppBarHeightPx.toDp() } + 8.dp,
