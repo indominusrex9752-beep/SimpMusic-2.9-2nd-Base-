@@ -607,33 +607,26 @@ private fun DayRangePill(
                 }
             },
         )
-    if (pickingDates || pickingSpecificRange != null) {
-        val today = remember { now().date }
-        val specific = pickingSpecificRange
-        AnalyticsDateRangeDialog(
-            initialStart = if (specific != null) {
-                uiState.customRange?.start?.takeIf { uiState.dayRange == specific } ?: today
-            } else {
-                uiState.customRange?.start ?: LocalDate(today.year, today.month, 1)
-            },
-            initialEnd = if (specific != null) {
-                uiState.customRange?.end?.takeIf { uiState.dayRange == specific } ?: today
-            } else {
-                uiState.customRange?.end ?: today
-            },
-            onPick = { start, end ->
-                if (specific != null) {
-                    pickingSpecificRange = null
-                    onPickSpecific(specific, start)
-                } else {
-                    pickingDates = false
-                    onPickCustom(start, end)
-                }
-            },
-            onDismiss = {
-                pickingDates = false
+    val today = remember { now().date }
+    val specific = pickingSpecificRange
+    if (specific != null) {
+        AnalyticsSingleDateDialog(
+            initialDate = uiState.customRange?.start?.takeIf { uiState.dayRange == specific } ?: today,
+            onPick = { date ->
                 pickingSpecificRange = null
+                onPickSpecific(specific, date)
             },
+            onDismiss = { pickingSpecificRange = null },
+        )
+    } else if (pickingDates) {
+        AnalyticsDateRangeDialog(
+            initialStart = uiState.customRange?.start ?: LocalDate(today.year, today.month, 1),
+            initialEnd = uiState.customRange?.end ?: today,
+            onPick = { start, end ->
+                pickingDates = false
+                onPickCustom(start, end)
+            },
+            onDismiss = { pickingDates = false },
         )
     }
     Box(modifier) {
