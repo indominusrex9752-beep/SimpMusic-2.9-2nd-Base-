@@ -1218,6 +1218,7 @@ fun HomeScreen(
                 // strip, so at rest Create sits at the right edge, and a Mood that opens wide pushes it
                 // along instead of sliding under it. On Desktop and in landscape Create stays put at the
                 // right edge, like the avatar.
+                val createPinned = getPlatform() == Platform.Desktop || getScreenSizeInfo().let { it.wDP >= it.hDP }
                 val chipHeadFade by animateFloatAsState(if (chipRowState.canScrollBackward) 1f else 0f)
                 val chipTailFade by animateFloatAsState(if (chipRowState.canScrollForward) 1f else 0f)
                 // Notifications moved into the avatar menu, Listen Together into the Create sheet.
@@ -1242,6 +1243,19 @@ fun HomeScreen(
                             navController = navController,
                         )
                     }
+                    // Keep the manual SimpCloud action beside the account control, outside the
+                    // horizontally scrolling mood chips, so its position never drifts with the row.
+                    Box(Modifier.padding(end = 8.dp)) {
+                        LiquidGlassIconButton(
+                            backdrop = chipBackdrop,
+                            imageVector = SimpIcons.Sync,
+                            modifier = Modifier.size(48.dp).semantics {
+                                contentDescription = "SimpCloud sync"
+                            },
+                        ) {
+                            startCloudSync()
+                        }
+                    }
                     BoxWithConstraints(
                         Modifier
                             .weight(1f)
@@ -1255,7 +1269,7 @@ fun HomeScreen(
                                     .mouseDragScroll(chipRowState)
                                     .horizontalScroll(chipRowState)
                                     .widthIn(min = maxWidth)
-                                    .padding(end = 16.dp),
+                                    .padding(end = if (createPinned) 0.dp else 16.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

@@ -33,15 +33,23 @@ actual fun startCloudSync() {
         return
     }
     val auth: CloudSyncAuth = getKoin().get()
-    if (!auth.isConfigured || auth.authenticatedEmail().isNullOrBlank()) {
-        openCloudSyncSettings()
+    if (!auth.isConfigured) {
+        Toast.makeText(context, "SimpCloud is not configured in this build", Toast.LENGTH_LONG).show()
         return
     }
 
     cloudSyncInProgress = true
     cloudSyncActionScope.launch {
-        Toast.makeText(context, "SimpCloud sync started", Toast.LENGTH_SHORT).show()
         try {
+            // Restore/refresh the Supabase session before deciding that the user needs to
+            // visit the sign-in screen. A cold Home launch can briefly report no current user.
+            val credentials = withContext(Dispatchers.IO) { auth.cloudCredentials() }
+            if (credentials == null) {
+                openCloudSyncSettings()
+                return@launch
+            }
+
+            Toast.makeText(context, "SimpCloud sync started", Toast.LENGTH_SHORT).show()
             val playback: CloudSyncPlaybackSync = getKoin().get()
             val settings: CloudSyncSettingsSync = getKoin().get()
             val playbackResult = withContext(Dispatchers.IO) {
