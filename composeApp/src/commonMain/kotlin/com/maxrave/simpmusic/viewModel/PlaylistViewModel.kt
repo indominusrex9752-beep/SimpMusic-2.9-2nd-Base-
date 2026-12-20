@@ -708,7 +708,13 @@ class PlaylistViewModel(
                         getData(playlistId)
                         loadYouTubePlaylistEntries(playlistId)
                     }
-                    is Resource.Error -> makeToast(result.message ?: getString(Res.string.error))
+                    is Resource.Error -> {
+                        makeToast(result.message ?: getString(Res.string.error))
+                        // A timeout may follow a server-side success. Reload both visible tracks
+                        // and entry IDs so the screen never assumes the stale local order.
+                        getData(playlistId)
+                        loadYouTubePlaylistEntries(playlistId)
+                    }
                 }
             }
         }
