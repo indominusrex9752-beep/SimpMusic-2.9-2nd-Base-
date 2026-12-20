@@ -145,7 +145,7 @@ class CloudSyncSettingsSync(
                         localChanged && remoteChanged -> {
                             // Both sides changed differently. Keep the remote value so a
                             // stale local copy cannot overwrite another device's newer value.
-                            if (!sameValue(localValue, remoteValue)) shouldUpload = true
+                            Unit
                         }
                         !localChanged && remoteChanged -> Unit
                     }
