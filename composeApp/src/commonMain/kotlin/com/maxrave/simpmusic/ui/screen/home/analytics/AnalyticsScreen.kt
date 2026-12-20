@@ -991,7 +991,12 @@ private fun PeriodNavigator(
         ) {
             StepArrow(
                 SimpIcons.ArrowBackIosNew,
-                enabled = !(uiState.dayRange == AnalyticsUiState.DayRange.ALL_TIME && uiState.customRange == null),
+                enabled = uiState.dayRange !in setOf(
+                    AnalyticsUiState.DayRange.ALL_TIME,
+                    AnalyticsUiState.DayRange.SPECIFIC_DAY,
+                    AnalyticsUiState.DayRange.SPECIFIC_MONTH,
+                    AnalyticsUiState.DayRange.SPECIFIC_YEAR,
+                ),
             ) { onStep(-1) }
             CompositionLocalProvider(LocalLayoutDirection provides readingDirection) {
                 // Weighted without filling, so the two arrows are measured first and keep their size: a
