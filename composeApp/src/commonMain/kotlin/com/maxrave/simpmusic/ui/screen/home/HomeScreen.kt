@@ -1219,25 +1219,11 @@ fun HomeScreen(
                 val chipTailFade by animateFloatAsState(if (chipRowState.canScrollForward) 1f else 0f)
                 // Notifications moved into the avatar menu, Listen Together into the Create sheet.
                 val createActions: @Composable () -> Unit = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        LiquidGlassIconButton(
-                            backdrop = chipBackdrop,
-                            imageVector = SimpIcons.Sync,
-                            modifier = Modifier.size(48.dp).semantics {
-                                contentDescription = "SimpCloud sync"
-                            },
-                        ) {
-                            openCloudSyncSettings()
-                        }
-                        CreateActions(
-                            backdrop = chipBackdrop,
-                            navController = navController,
-                            onSettings = { navController.navigate(SettingsDestination) },
-                        )
-                    }
+                    CreateActions(
+                        backdrop = chipBackdrop,
+                        navController = navController,
+                        onSettings = { navController.navigate(SettingsDestination) },
+                    )
                 }
                 Row(
                     modifier =
@@ -1300,6 +1286,20 @@ fun HomeScreen(
                             if (!createPinned) {
                                 Box(Modifier.padding(start = 8.dp)) { createActions() }
                             }
+                        }
+                    }
+                    // Keep SimpCloud reachable on narrow portrait layouts too. The mood chip
+                    // strip scrolls horizontally; placing Sync inside it hid the shortcut beyond
+                    // the right edge on phones. Pin Sync between the strip and Create instead.
+                    Box(Modifier.padding(start = 8.dp)) {
+                        LiquidGlassIconButton(
+                            backdrop = chipBackdrop,
+                            imageVector = SimpIcons.Sync,
+                            modifier = Modifier.size(48.dp).semantics {
+                                contentDescription = "SimpCloud sync"
+                            },
+                        ) {
+                            openCloudSyncSettings()
                         }
                     }
                     if (createPinned) {
