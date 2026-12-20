@@ -21,10 +21,10 @@ class ArtworkPagerLogicTest {
     }
 
     @Test
-    fun `missing track id and empty queue safely resolve to first position`() {
+    fun `missing track id keeps a valid player index and invalid positions fall back safely`() {
         val queue = listOf(track("first"), track("second"))
 
-        assertEquals(0, deriveOrderIndex(queue, null, playerOrderIndex = 1))
+        assertEquals(1, deriveOrderIndex(queue, null, playerOrderIndex = 1))
         assertEquals(0, deriveOrderIndex(queue, "missing", playerOrderIndex = -1))
         assertEquals(0, deriveOrderIndex(emptyList(), "missing", playerOrderIndex = 4))
     }
