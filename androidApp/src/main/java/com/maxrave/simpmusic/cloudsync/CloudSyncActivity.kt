@@ -182,7 +182,7 @@ class CloudSyncActivity : AppCompatActivity() {
                         }
 
                         Text(
-                            "SimpCloud uses your Google identity for account sign-in. It does not upload YouTube cookies or passwords. This screen currently provides manual listening-history sync; automatic sync and settings sync are separate implementation stages.",
+                            "SimpCloud uses your Google identity for account sign-in. It does not upload YouTube cookies or passwords. Automatic listening-history sync is scheduled at app launch and periodically when a network is available. Settings synchronization will be added separately.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
