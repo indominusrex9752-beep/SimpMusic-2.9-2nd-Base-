@@ -10,9 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.json.JSONArray
@@ -75,10 +73,12 @@ class CloudSyncPlaybackSync(
                 dao.eventsBySyncId(batch).forEach { event ->
                     val syncId = event.syncId ?: return@forEach
                     val artists = JSONArray()
-                    dao.eventArtists(event.eventId).distinct().forEach(artists::put)
+                    dao.eventArtists(event.eventId).distinct().forEach { artistId -> artists.put(artistId) }
                     val eventZone = TimeZone.currentSystemDefault()
                     val eventInstant = event.timestamp.toInstant(eventZone)
-                    val eventOffsetMinutes = eventZone.offsetAt(eventInstant).totalSeconds / 60
+                    val eventOffsetMinutes = java.time.ZoneId.systemDefault().rules
+                        .getOffset(JavaInstant.ofEpochMilli(eventInstant.toEpochMilliseconds()))
+                        .totalSeconds / 60
                     rows.put(
                         JSONObject()
                             .put("user_id", credentials.userId)
@@ -129,9 +129,9 @@ class CloudSyncPlaybackSync(
                     // offset 0 and keep their old UTC-naive representation; new rows carry the
                     // source device's offset so they remain compatible across time zones.
                     val sourceOffsetMinutes = row.optInt("played_at_offset_minutes", 0)
-                    val timestamp = Instant.fromEpochMilliseconds(playedAt)
-                        .toLocalDateTime(TimeZone.UTC)
-                        .plus(sourceOffsetMinutes, DateTimeUnit.MINUTE)
+                    val timestamp = Instant.fromEpochMilliseconds(
+                        playedAt + sourceOffsetMinutes.toLong() * 60_000L,
+                    ).toLocalDateTime(TimeZone.UTC)
                     val artistArray = row.optJSONArray("artist_ids") ?: JSONArray()
                     val artists = buildList {
                         for (artistIndex in 0 until artistArray.length()) {
