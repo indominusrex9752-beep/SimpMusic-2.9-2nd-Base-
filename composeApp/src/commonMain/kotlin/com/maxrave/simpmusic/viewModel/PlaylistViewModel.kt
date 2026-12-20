@@ -692,6 +692,25 @@ class PlaylistViewModel(
         }
     }
 
+    fun moveYouTubePlaylistEntry(
+        playlistId: String,
+        setVideoId: String,
+        successorSetVideoId: String?,
+    ) {
+        viewModelScope.launch {
+            playlistRepository.moveYouTubePlaylistItem(playlistId, setVideoId, successorSetVideoId).collectLatest { result ->
+                when (result) {
+                    is Resource.Success -> makeToast(result.data ?: getString(Res.string.synced))
+                    is Resource.Error -> makeToast(result.message ?: getString(Res.string.error))
+                }
+                // The repository refreshes its cache after both success and uncertain failures.
+                // Re-read the visible list and exact entry IDs from YouTube as well.
+                getData(playlistId)
+                loadYouTubePlaylistEntries(playlistId)
+            }
+        }
+    }
+
     fun removeYouTubePlaylistEntry(playlistId: String, entryIndex: Int) {
         viewModelScope.launch {
             val entry = _youtubePlaylistEntries.value.getOrNull(entryIndex) ?: run {
