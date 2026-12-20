@@ -280,13 +280,13 @@ class AnalyticsViewModel(
 
     /** Step the window back ([delta] = -1) or forward ([delta] = +1). Never past the present. */
     fun stepPeriod(delta: Int) {
-        if (_analyticsUIState.value.dayRange in setOf(
-                AnalyticsUiState.DayRange.ALL_TIME,
+        val state = _analyticsUIState.value
+        if ((state.dayRange == AnalyticsUiState.DayRange.ALL_TIME && state.customRange == null) ||
+            (state.dayRange in setOf(
                 AnalyticsUiState.DayRange.SPECIFIC_DAY,
                 AnalyticsUiState.DayRange.SPECIFIC_MONTH,
                 AnalyticsUiState.DayRange.SPECIFIC_YEAR,
-            ) && (_analyticsUIState.value.dayRange == AnalyticsUiState.DayRange.ALL_TIME ||
-                _analyticsUIState.value.customRange != null)
+            ) && state.customRange != null)
         ) return
         val next = (_analyticsUIState.value.periodOffset - delta).coerceAtLeast(0)
         if (next == _analyticsUIState.value.periodOffset) return
