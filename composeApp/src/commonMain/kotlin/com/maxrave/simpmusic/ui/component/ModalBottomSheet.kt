@@ -1491,6 +1491,9 @@ fun NowPlayingBottomSheet(
     youTubeDislike: YouTubeDislikeState? = null,
     /** Called with the videoId of the track this sheet shows, to dislike it or take its dislike back. */
     onYouTubeDislike: (videoId: String) -> Unit = {},
+    /** Home-only exclusion, separate from YouTube dislike and the official block controls. */
+    notInterestedKind: String = "song",
+    onNotInterested: ((videoId: String, title: String, kind: String) -> Unit)? = null,
     dataStoreManager: DataStoreManager = koinInject<DataStoreManager>(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -1718,6 +1721,18 @@ fun NowPlayingBottomSheet(
                         ) {
                             hideModalBottomSheet()
                             onRemoveFromCache()
+                        }
+                    }
+                    if (onNotInterested != null) {
+                        ActionButton(
+                            icon = SimpIcons.ThumbDownOutline,
+                            text = Res.string.not_interested,
+                        ) {
+                            val videoId = uiState.songUIState.videoId
+                            if (videoId.isNotBlank()) {
+                                hideModalBottomSheet()
+                                onNotInterested.invoke(videoId, uiState.songUIState.title, notInterestedKind)
+                            }
                         }
                     }
                     CheckBoxActionButton(
@@ -3226,6 +3241,8 @@ fun PlaylistBottomSheet(
     /** Optional Home-library pin action, shown only when the caller supplies a toggle. */
     isPinnedOnHome: Boolean = false,
     onTogglePinOnHome: (() -> Unit)? = null,
+    /** Home recommendation exclusion; absent for a user's own library playlist. */
+    onNotInterested: (() -> Unit)? = null,
 ) {
     var shareImage by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
@@ -3350,6 +3367,15 @@ fun PlaylistBottomSheet(
                         enable = addToQueueBlock == null,
                     ) {
                         onAddToQueue()
+                        hideModalBottomSheet()
+                    }
+                }
+                if (onNotInterested != null) {
+                    ActionButton(
+                        icon = SimpIcons.ThumbDownOutline,
+                        text = Res.string.not_interested,
+                    ) {
+                        onNotInterested.invoke()
                         hideModalBottomSheet()
                     }
                 }
