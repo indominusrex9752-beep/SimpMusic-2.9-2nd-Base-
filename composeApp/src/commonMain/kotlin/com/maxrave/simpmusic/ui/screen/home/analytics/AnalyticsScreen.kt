@@ -641,9 +641,22 @@ private fun DayRangePill(
         )
     val today = remember { now().date }
     val specific = pickingSpecificRange
-    if (specific != null) {
+    if (specific == AnalyticsUiState.DayRange.SPECIFIC_DAY) {
         AnalyticsSingleDateDialog(
             initialDate = uiState.customRange?.start?.takeIf { uiState.dayRange == specific } ?: today,
+            onPick = { date ->
+                pickingSpecificRange = null
+                onPickSpecific(specific, date)
+            },
+            onDismiss = { pickingSpecificRange = null },
+        )
+    } else if (
+        specific == AnalyticsUiState.DayRange.SPECIFIC_MONTH ||
+        specific == AnalyticsUiState.DayRange.SPECIFIC_YEAR
+    ) {
+        AnalyticsMonthYearDialog(
+            initialDate = uiState.customRange?.start?.takeIf { uiState.dayRange == specific } ?: today,
+            selectYearOnly = specific == AnalyticsUiState.DayRange.SPECIFIC_YEAR,
             onPick = { date ->
                 pickingSpecificRange = null
                 onPickSpecific(specific, date)
