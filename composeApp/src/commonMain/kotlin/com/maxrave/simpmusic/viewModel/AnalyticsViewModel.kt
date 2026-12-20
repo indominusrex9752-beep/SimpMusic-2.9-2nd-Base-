@@ -143,12 +143,30 @@ class AnalyticsViewModel(
     ): Pair<LocalDateTime, LocalDateTime> {
         val today = now().date
         if (custom != null) {
-            // Steps by the custom span's own length. The end is the last millisecond of its day:
-            // timestamps are stored to the millisecond, so 23:59:59 would drop a play at 23:59:59.5.
-            val length = custom.lengthInDays
-            val end = custom.end.minus(DatePeriod(days = offset * length))
-            val start = end.minus(DatePeriod(days = length - 1))
-            return start.atTime(0, 0) to end.endOfDayInclusive()
+            when (dayRange) {
+                AnalyticsUiState.DayRange.SPECIFIC_DAY -> {
+                    val date = custom.start.minus(DatePeriod(days = offset))
+                    return date.atTime(0, 0) to date.endOfDayInclusive()
+                }
+                AnalyticsUiState.DayRange.SPECIFIC_MONTH -> {
+                    val start = LocalDate(custom.start.year, custom.start.month, 1)
+                        .minus(DatePeriod(months = offset))
+                    val end = start.plus(DatePeriod(months = 1)).minus(DatePeriod(days = 1))
+                    return start.atTime(0, 0) to end.endOfDayInclusive()
+                }
+                AnalyticsUiState.DayRange.SPECIFIC_YEAR -> {
+                    val year = custom.start.year - offset
+                    val start = LocalDate(year, 1, 1)
+                    return start.atTime(0, 0) to LocalDate(year, 12, 31).endOfDayInclusive()
+                }
+                else -> {
+                    // Custom ranges step by their own span. End at the final millisecond of the day.
+                    val length = custom.lengthInDays
+                    val end = custom.end.minus(DatePeriod(days = offset * length))
+                    val start = end.minus(DatePeriod(days = length - 1))
+                    return start.atTime(0, 0) to end.endOfDayInclusive()
+                }
+            }
         }
         return when (dayRange) {
             AnalyticsUiState.DayRange.THIS_YEAR -> {
