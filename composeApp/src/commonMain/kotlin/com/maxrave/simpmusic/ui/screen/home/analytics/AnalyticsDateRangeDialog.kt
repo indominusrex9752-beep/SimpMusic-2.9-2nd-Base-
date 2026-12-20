@@ -247,6 +247,118 @@ internal fun AnalyticsSingleDateDialog(
 }
 
 /**
+ * A compact month/year selector for the Specific Month and Specific Year filters.
+ * It deliberately avoids asking the user to pick an arbitrary day just to derive a whole period.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AnalyticsMonthYearDialog(
+    initialDate: LocalDate,
+    selectYearOnly: Boolean,
+    onPick: (LocalDate) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val today = remember { now().date }
+    var selectedYear by rememberSaveable { mutableStateOf(initialDate.year.coerceIn(FIRST_YEAR, today.year)) }
+    var selectedMonth by rememberSaveable { mutableStateOf(initialDate.month) }
+    var pickingYear by rememberSaveable { mutableStateOf(selectYearOnly) }
+    val colors = DatePickerDefaults.colors()
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onPick(if (selectYearOnly) LocalDate(selectedYear, 1, 1) else LocalDate(selectedYear, selectedMonth, 1))
+                },
+            ) { Text(stringResource(Res.string.ok), color = LocalContentColor.current) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel), color = LocalContentColor.current) }
+        },
+        colors = colors,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = if (selectYearOnly) stringResource(Res.string.specific_year) else stringResource(Res.string.specific_month),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (pickingYear) {
+                if (!selectYearOnly) {
+                    TextButton(onClick = { pickingYear = false }) {
+                        Text("Choose month in $selectedYear")
+                    }
+                }
+                YearGrid(
+                    years = FIRST_YEAR..today.year,
+                    shownYear = selectedYear,
+                    currentYear = today.year,
+                    colors = colors,
+                    onPick = {
+                        selectedYear = it
+                        if (!selectYearOnly) pickingYear = false
+                    },
+                )
+            } else {
+                TextButton(onClick = { pickingYear = true }) {
+                    Text("$selectedYear ▾")
+                }
+                MonthChoiceGrid(
+                    selectedMonth = selectedMonth,
+                    selectedYear = selectedYear,
+                    today = today,
+                    onPick = { selectedMonth = it },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthChoiceGrid(
+    selectedMonth: Month,
+    selectedYear: Int,
+    today: LocalDate,
+    onPick: (Month) -> Unit,
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        modifier = Modifier.fillMaxWidth().height(RowHeight * 4),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(Month.entries) { month ->
+            val enabled = selectedYear < today.year || month.number <= today.month.number
+            val selected = month == selectedMonth
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .size(width = 84.dp, height = 40.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                        .clickable(enabled = enabled, role = Role.Button) { onPick(month) }
+                        .semantics { this.selected = selected },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        month.name.lowercase().replaceFirstChar { it.titlecase() },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = when {
+                            !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            selected -> MaterialTheme.colorScheme.onPrimaryContainer
+                            else -> MaterialTheme.colorScheme.onSurface
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
  * Picks a custom range for Analytics, nothing after today. OK only once both ends are picked.
  *
  * Material's [DateRangePicker] only scrolls months vertically, so the calendar here is drawn in the
