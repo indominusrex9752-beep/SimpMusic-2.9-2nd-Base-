@@ -174,9 +174,11 @@ class CloudSyncSettingsSync(
                 resultingRemoteTime = updated
             }
 
-            applySnapshot(category, merged, allowed)
-            val applied = snapshot(category)
-            saveSnapshot(category, applied, resultingRemoteTime)
+            // Apply only where the local value is still the one we reconciled. If the user
+            // changes a setting while the network request is in flight, preserve that edit;
+            // saving the merged cloud state as the base makes the next sync upload it.
+            applySnapshot(category, merged, allowed, expectedLocal = local)
+            saveSnapshot(category, merged, resultingRemoteTime)
             return CategoryResult(uploaded = shouldUpload, downloaded = shouldDownload)
         }
         throw IOException("SimpCloud settings kept changing on another device. Please retry.")
@@ -262,9 +264,15 @@ class CloudSyncSettingsSync(
         category: String,
         snapshot: JSONObject,
         allowed: Set<String>,
+        expectedLocal: JSONObject,
     ) {
         dataStore.edit { preferences ->
             for (name in allowed) {
+                val current = preferences.asMap().entries
+                    .firstOrNull { it.key.name == name }
+                    ?.value
+                    ?.let(::encode)
+                if (!sameValue(current, expectedLocal.optJSONObject(name))) continue
                 val item = snapshot.optJSONObject(name)
                 if (item == null) {
                     val existing = preferences.asMap().keys.firstOrNull { it.name == name }
