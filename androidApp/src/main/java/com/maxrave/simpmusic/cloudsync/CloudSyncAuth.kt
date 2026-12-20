@@ -24,11 +24,6 @@ class CloudSyncAuth {
         check(isConfigured) {
             "SimpCloud is not configured. Check SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY."
         }
-
-data class CloudCredentials(
-    val userId: String,
-    val accessToken: String,
-)
         createSupabaseClient(
             supabaseUrl = BuildKonfig.supabaseUrl,
             supabaseKey = BuildKonfig.supabasePublishableKey,
@@ -78,3 +73,8 @@ data class CloudCredentials(
         const val CALLBACK_HOST = "auth-callback"
     }
 }
+
+data class CloudCredentials(
+    val userId: String,
+    val accessToken: String,
+)
