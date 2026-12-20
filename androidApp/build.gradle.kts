@@ -1,11 +1,9 @@
 import java.util.Properties
 
 val isFullBuild: Boolean =
-    try {
-        extra["isFullBuild"] == "true"
-    } catch (e: Exception) {
-        false
-    }
+    providers.gradleProperty("isFullBuild")
+        .map(String::toBoolean)
+        .getOrElse(false)
 
 plugins {
     alias(libs.plugins.android.application)
