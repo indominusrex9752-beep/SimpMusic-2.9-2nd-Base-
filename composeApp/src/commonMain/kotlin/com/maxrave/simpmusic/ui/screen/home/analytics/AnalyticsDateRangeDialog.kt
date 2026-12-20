@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerColors
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
@@ -56,6 +57,7 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -194,6 +196,53 @@ internal fun pickerHeadline(
         thisYear -> "${start.day} $startMonth – ${end.day} $endMonth"
         sameYear -> "${start.day} $startMonth – ${end.day} $endMonth ${end.year}"
         else -> "${start.day} $startMonth ${start.year} – ${end.day} $endMonth ${end.year}"
+    }
+}
+
+/**
+ * Picks one date for the Specific Day/Month/Year Insights filters.
+ * Month and year filters derive their calendar boundaries from the chosen date.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AnalyticsSingleDateDialog(
+    initialDate: LocalDate,
+    onPick: (LocalDate) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val today = remember { now().date }
+    val todayMillis = remember(today) { today.toPickerMillis() }
+    val state =
+        rememberDatePickerState(
+            initialSelectedDateMillis = initialDate.toPickerMillis(),
+            yearRange = FIRST_YEAR..today.year,
+            selectableDates =
+                object : SelectableDates {
+                    override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis <= todayMillis
+
+                    override fun isSelectableYear(year: Int): Boolean = year <= today.year
+                },
+        )
+    val colors = DatePickerDefaults.colors()
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                enabled = state.selectedDateMillis != null,
+                onClick = { state.selectedDateMillis?.let { onPick(pickerMillisToDate(it)) } },
+            ) { Text(stringResource(Res.string.ok), color = LocalContentColor.current) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel), color = LocalContentColor.current) }
+        },
+        colors = colors,
+    ) {
+        DatePicker(
+            state = state,
+            dateFormatter = remember { DatePickerDefaults.dateFormatter() },
+            colors = colors,
+            showModeToggle = true,
+        )
     }
 }
 
