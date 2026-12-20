@@ -21,11 +21,13 @@ class CloudSyncWorker(
 ) : CoroutineWorker(context, parameters), KoinComponent {
     private val auth: CloudSyncAuth by inject()
     private val playbackSync: CloudSyncPlaybackSync by inject()
+    private val settingsSync: CloudSyncSettingsSync by inject()
 
     override suspend fun doWork(): Result {
         if (!auth.isConfigured || auth.authenticatedEmail().isNullOrBlank()) return Result.success()
         return try {
             playbackSync.syncNow()
+            settingsSync.syncNow()
             Result.success()
         } catch (cancel: CancellationException) {
             throw cancel
