@@ -111,6 +111,8 @@ import simpmusic.composeapp.generated.resources.Res
 import simpmusic.composeapp.generated.resources.cancel
 import simpmusic.composeapp.generated.resources.edit
 import simpmusic.composeapp.generated.resources.ok
+import simpmusic.composeapp.generated.resources.specific_month
+import simpmusic.composeapp.generated.resources.specific_year
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
