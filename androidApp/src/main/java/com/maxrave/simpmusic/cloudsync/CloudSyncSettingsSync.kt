@@ -98,13 +98,14 @@ class CloudSyncSettingsSync(
 
         // First contact with a category: create it only if there is local data.
         // Conflict-ignore ensures another device's simultaneous first upload wins.
+        var insertedCategory = false
         if (remote == null) {
             val local = snapshot(category)
             if (local.length() == 0) {
                 saveSnapshot(userId, category, local, null)
                 return CategoryResult()
             }
-            insertIfAbsent(category, local, userId, token, deviceKey)
+            insertedCategory = insertIfAbsent(category, local, userId, token, deviceKey)
             remote = readCategory(userId, token, category)
                 ?: throw IOException("Could not initialize SimpCloud settings for $category.")
         }
@@ -177,9 +178,12 @@ class CloudSyncSettingsSync(
             // Apply only where the local value is still the one we reconciled. If the user
             // changes a setting while the network request is in flight, preserve that edit;
             // saving the merged cloud state as the base makes the next sync upload it.
-            applySnapshot(category, merged, allowed, expectedLocal = local)
+            val appliedRemoteValues = applySnapshot(category, merged, allowed, expectedLocal = local)
             saveSnapshot(userId, category, merged, resultingRemoteTime)
-            return CategoryResult(uploaded = shouldUpload, downloaded = shouldDownload)
+            return CategoryResult(
+                uploaded = insertedCategory || shouldUpload,
+                downloaded = appliedRemoteValues,
+            )
         }
         throw IOException("SimpCloud settings kept changing on another device. Please retry.")
     }
@@ -198,7 +202,7 @@ class CloudSyncSettingsSync(
         userId: String,
         token: String,
         deviceKey: String,
-    ) {
+    ): Boolean {
         val now = Instant.now().toString()
         val row = JSONArray().put(
             JSONObject()
@@ -209,13 +213,16 @@ class CloudSyncSettingsSync(
                 .put("updated_at", now)
                 .put("updated_by_device_key", deviceKey),
         )
-        request(
-            "POST",
-            "cloud_settings?on_conflict=user_id,category",
-            token,
-            row.toString(),
-            "resolution=ignore-duplicates,return=minimal",
+        val inserted = JSONArray(
+            request(
+                "POST",
+                "cloud_settings?on_conflict=user_id,category",
+                token,
+                row.toString(),
+                "resolution=ignore-duplicates,return=representation",
+            ),
         )
+        return inserted.length() > 0
     }
 
     /**
@@ -265,7 +272,8 @@ class CloudSyncSettingsSync(
         snapshot: JSONObject,
         allowed: Set<String>,
         expectedLocal: JSONObject,
-    ) {
+    ): Boolean {
+        var appliedAny = false
         dataStore.edit { preferences ->
             for (name in allowed) {
                 val current = preferences.asMap().entries
@@ -274,6 +282,8 @@ class CloudSyncSettingsSync(
                     ?.let(::encode)
                 if (!sameValue(current, expectedLocal.optJSONObject(name))) continue
                 val item = snapshot.optJSONObject(name)
+                if (sameValue(current, item)) continue
+                appliedAny = true
                 if (item == null) {
                     val existing = preferences.asMap().keys.firstOrNull { it.name == name }
                     if (existing != null) preferences.removeUntyped(existing)
@@ -307,6 +317,7 @@ class CloudSyncSettingsSync(
                 }
             }
         }
+        return appliedAny
     }
 
     private fun MutablePreferences.removeUntyped(key: Preferences.Key<*>) {
