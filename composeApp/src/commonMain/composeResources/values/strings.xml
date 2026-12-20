@@ -840,6 +840,8 @@
     <string name="combine_local_and_youtube_liked_songs">Replace Favorite by YouTube Liked when logged in</string>
     <string name="combine_local_and_youtube_liked_songs_description">Using only YouTube Liked (not support like a song when offline)</string>
     <string name="this_year">This year</string>
+    <string name="this_month">This month</string>
+    <string name="all_time">All time</string>
     <string name="last_90_days">Last 90 days</string>
     <string name="last_30_days">Last 30 days</string>
     <string name="last_7_days">Last 7 days</string>
