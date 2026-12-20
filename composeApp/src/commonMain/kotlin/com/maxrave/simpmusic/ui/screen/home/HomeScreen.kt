@@ -107,7 +107,9 @@ import com.kmpalette.loader.rememberNetworkLoader
 import com.kmpalette.rememberDominantColorState
 import com.maxrave.common.CHART_SUPPORTED_COUNTRY
 import com.maxrave.common.Config
+import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.model.browse.album.Track
+import com.maxrave.domain.data.model.searchResult.playlists.PlaylistsResult
 import com.maxrave.domain.utils.Telemetry
 import com.maxrave.domain.data.model.home.HomeItem
 import com.maxrave.domain.data.model.home.chart.Chart
@@ -157,6 +159,7 @@ import com.maxrave.simpmusic.ui.component.NowPlayingBottomSheet
 import com.maxrave.simpmusic.ui.component.OfflineErrorState
 import com.maxrave.simpmusic.ui.component.PromoBanner
 import com.maxrave.simpmusic.ui.component.PromoBannerData
+import com.maxrave.simpmusic.ui.component.PlaylistBottomSheet
 import com.maxrave.simpmusic.ui.component.QuickPicksItem
 import com.maxrave.simpmusic.ui.component.ReviewDialog
 import com.maxrave.simpmusic.ui.component.SectionHeaderButton
@@ -196,6 +199,7 @@ import com.maxrave.simpmusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_ROMAN
 import com.maxrave.simpmusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_SAD
 import com.maxrave.simpmusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_SLEEP
 import com.maxrave.simpmusic.viewModel.HomeViewModel.Companion.HOME_PARAMS_WORKOUT
+import com.maxrave.simpmusic.viewModel.LibraryViewModel
 import com.maxrave.simpmusic.viewModel.ListState
 import com.maxrave.simpmusic.viewModel.SharedViewModel
 import dev.chrisbanes.haze.HazeInput
@@ -284,6 +288,42 @@ fun HomeScreen(
     navController: NavController,
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val libraryViewModel: LibraryViewModel = koinViewModel()
+    val youTubeLibraryPlaylists by libraryViewModel.youTubePlaylist.collectAsStateWithLifecycle()
+    val pinnedYouTubePlaylistIds by sharedViewModel.getPinnedYouTubePlaylistIds().collectAsStateWithLifecycle(initialValue = emptyList())
+    // The library parser now admits only actual music-playlist pages (not 16:9 video cards).
+    // Keep Liked Music out of this shelf and preserve YouTube's original order within pin groups.
+    val homeYouTubePlaylists =
+        remember(youTubeLibraryPlaylists.data, pinnedYouTubePlaylistIds) {
+            youTubeLibraryPlaylists.data.orEmpty()
+                .filterNot { playlist ->
+                    playlist.browseId == "LM" || playlist.title.equals("Liked Music", ignoreCase = true)
+                }
+                .sortedByDescending { it.browseId in pinnedYouTubePlaylistIds }
+        }
+    var homePlaylistMenu by remember { mutableStateOf<PlaylistsResult?>(null) }
+    if (homePlaylistMenu != null) {
+        val selectedPlaylist = homePlaylistMenu!!
+        PlaylistBottomSheet(
+            onDismiss = { homePlaylistMenu = null },
+            playlistId = selectedPlaylist.browseId,
+            playlistName = selectedPlaylist.title,
+            saveAs = PlaylistEntity(
+                id = selectedPlaylist.browseId,
+                title = selectedPlaylist.title,
+                author = selectedPlaylist.author,
+                thumbnails = selectedPlaylist.thumbnails.lastOrNull()?.url ?: "",
+            ),
+            isPinnedOnHome = selectedPlaylist.browseId in pinnedYouTubePlaylistIds,
+            onTogglePinOnHome = {
+                sharedViewModel.setYouTubePlaylistPinned(
+                    selectedPlaylist.browseId,
+                    selectedPlaylist.browseId !in pinnedYouTubePlaylistIds,
+                )
+            },
+        )
+    }
+    LaunchedEffect(libraryViewModel) { libraryViewModel.getYouTubePlaylist() }
     val scrollState = rememberLazyListState()
     val isScrollingUp by scrollState.isScrollingUp()
     val accountInfo by viewModel.accountInfo.collectAsStateWithLifecycle()
@@ -434,6 +474,7 @@ fun HomeScreen(
     val onRefresh: () -> Unit = {
         isRefreshing = true
         viewModel.getHomeItemList(params)
+        libraryViewModel.getYouTubePlaylist()
         Logger.w("HomeScreen", "onRefresh")
     }
     LaunchedEffect(key1 = reloadDestination) {
@@ -796,6 +837,41 @@ fun HomeScreen(
                         state = scrollState,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        if (homeYouTubePlaylists.isNotEmpty()) {
+                            item(key = "youtube_library_playlists") {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = stringResource(Res.string.your_youtube_playlists),
+                                        style = typo().headlineMedium,
+                                        color = MaterialTheme.colorScheme.onBackground,
+                                        maxLines = 1,
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                                    )
+                                    LazyRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    ) {
+                                        items(
+                                            homeYouTubePlaylists,
+                                            key = { playlist -> playlist.browseId },
+                                        ) { playlist ->
+                                            HomeItemContentPlaylist(
+                                                onClick = {
+                                                    navController.navigate(
+                                                        PlaylistDestination(
+                                                            playlistId = playlist.browseId,
+                                                            isYourYouTubePlaylist = true,
+                                                        ),
+                                                    )
+                                                },
+                                                onLongClick = { homePlaylistMenu = playlist },
+                                                data = playlist,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         itemsIndexed(homeShelves, key = { _, item ->
                             item.hashCode().toString() + (mainHomeThumbnail ?: "nothumb")
                         }) { index, item ->
