@@ -378,11 +378,9 @@ fun App(
 
                     // simpmusic://analytics — added for the launch banners.
                     "analytics" -> {
-                        if (isAppLinkAvailable(appPath, null, localTrackingOn, youTubeLoggedIn)) {
-                            navController.navigate(AnalyticsDestination)
-                        } else {
-                            viewModel.makeToast(getString(Res.string.this_link_is_not_supported))
-                        }
+                        // Insights is backed by dedicated playback-event records and must remain
+                        // reachable even when the optional local listening-history display is off.
+                        navController.navigate(AnalyticsDestination)
                     }
 
                     // simpmusic://taste — the AI taste card, which sits on Your library. A link of its
