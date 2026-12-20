@@ -141,6 +141,11 @@ import org.koin.compose.viewmodel.koinViewModel
 import com.maxrave.domain.extension.now
 import kotlinx.datetime.LocalDate
 import simpmusic.composeapp.generated.resources.Res
+import simpmusic.composeapp.generated.resources.all_time
+import simpmusic.composeapp.generated.resources.this_month
+import simpmusic.composeapp.generated.resources.specific_day
+import simpmusic.composeapp.generated.resources.specific_month
+import simpmusic.composeapp.generated.resources.specific_year
 import simpmusic.composeapp.generated.resources.custom_range
 import simpmusic.composeapp.generated.resources.analytics_custom
 import simpmusic.composeapp.generated.resources.analytics_top_genres
