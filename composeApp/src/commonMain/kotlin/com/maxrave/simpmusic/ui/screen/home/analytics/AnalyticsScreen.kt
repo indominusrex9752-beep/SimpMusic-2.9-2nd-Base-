@@ -611,9 +611,16 @@ private fun DayRangePill(
         val today = remember { now().date }
         val specific = pickingSpecificRange
         AnalyticsDateRangeDialog(
-            initialStart = if (specific != null) today else
-                uiState.customRange?.start ?: LocalDate(today.year, today.month, 1),
-            initialEnd = if (specific != null) today else uiState.customRange?.end ?: today,
+            initialStart = if (specific != null) {
+                uiState.customRange?.start?.takeIf { uiState.dayRange == specific } ?: today
+            } else {
+                uiState.customRange?.start ?: LocalDate(today.year, today.month, 1)
+            },
+            initialEnd = if (specific != null) {
+                uiState.customRange?.end?.takeIf { uiState.dayRange == specific } ?: today
+            } else {
+                uiState.customRange?.end ?: today
+            },
             onPick = { start, end ->
                 if (specific != null) {
                     pickingSpecificRange = null
