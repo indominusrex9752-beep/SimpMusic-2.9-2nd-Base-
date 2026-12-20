@@ -1555,7 +1555,7 @@ fun QuickPicks(
         }
         val visibleQuickPicks = remember(homeItem.contents, excludedRecommendationIds) {
             homeItem.contents.filter { content ->
-                content == null || content.videoId !in excludedRecommendationIds
+                content == null || content.videoId.isNullOrBlank() || content.videoId !in excludedRecommendationIds
             }
         }
         LazyHorizontalGrid(
