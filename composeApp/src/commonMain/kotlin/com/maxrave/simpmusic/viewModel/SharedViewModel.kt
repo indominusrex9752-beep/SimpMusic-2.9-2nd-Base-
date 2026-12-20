@@ -153,10 +153,18 @@ import com.maxrave.simpmusic.utils.SmallerArtwork
 import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.delay
 
+data class NotInterestedItem(
+    val id: String,
+    val title: String,
+    val kind: String,
+)
+
+private const val NOT_INTERESTED_ITEMS_KEY = "v21_not_interested_items"
+private const val PINNED_YOUTUBE_PLAYLISTS_KEY = "v21_pinned_youtube_playlists"
+
 // DataStore key for the kotlin-footguns star prompt. Cleared on every version bump,
 // so the ask comes back after an update - same policy as OPEN_APP_TIME.
 const val FOOTGUNS_STAR_KEY = "footguns_starred"
-private const val PINNED_YOUTUBE_PLAYLISTS_KEY = "v21_pinned_youtube_playlists"
 
 /** How long one lyrics source may take. */
 private val LYRICS_SOURCE_TIMEOUT = 12.seconds
@@ -186,7 +194,20 @@ class SharedViewModel(
 
     private val appIdentity: AppIdentity by inject()
 
-    // Home playlist pins are a local preference, deliberately separate from Library Sync.
+    // Home recommendation exclusions and playlist pins are local preferences, deliberately
+    // separate from Library Sync and the official song/artist blocking controls.
+    private val notInterestedItemsFlow: Flow<List<NotInterestedItem>> =
+        dataStoreManager.getString(NOT_INTERESTED_ITEMS_KEY).map { stored ->
+            stored.orEmpty().lineSequence().mapNotNull { line ->
+                val fields = line.split('\t', limit = 3)
+                if (fields.size == 3 && fields[0].isNotBlank()) {
+                    NotInterestedItem(fields[0], fields[2], fields[1])
+                } else {
+                    null
+                }
+            }.distinctBy { it.id }.toList()
+        }.distinctUntilChanged()
+
     private val pinnedYouTubePlaylistIdsFlow: Flow<List<String>> =
         dataStoreManager.getString(PINNED_YOUTUBE_PLAYLISTS_KEY)
             .map { stored ->
@@ -1072,6 +1093,33 @@ class SharedViewModel(
     // the next time it composes and clears the request.
     private val _libraryTabRequest = MutableStateFlow<LibraryChipType?>(null)
     val libraryTabRequest: StateFlow<LibraryChipType?> = _libraryTabRequest.asStateFlow()
+
+    /** Persist Home recommendation exclusions independently of local playback history. */
+    fun getNotInterestedItems(): Flow<List<NotInterestedItem>> = notInterestedItemsFlow
+
+    fun addNotInterestedItem(id: String, title: String, kind: String) {
+        if (id.isBlank()) return
+        viewModelScope.launch {
+            val current = notInterestedItemsFlow.first().filterNot { it.id == id }
+            val safeTitle = title.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
+            val safeKind = kind.replace('\t', ' ').replace('\n', ' ')
+            val updated = current + NotInterestedItem(id, safeTitle, safeKind)
+            dataStoreManager.putString(
+                NOT_INTERESTED_ITEMS_KEY,
+                updated.joinToString("\n") { "${it.id}\t${it.kind}\t${it.title}" },
+            )
+        }
+    }
+
+    fun restoreNotInterestedItem(id: String) {
+        viewModelScope.launch {
+            val updated = notInterestedItemsFlow.first().filterNot { it.id == id }
+            dataStoreManager.putString(
+                NOT_INTERESTED_ITEMS_KEY,
+                updated.joinToString("\n") { "${it.id}\t${it.kind}\t${it.title}" },
+            )
+        }
+    }
 
     fun getPinnedYouTubePlaylistIds(): Flow<List<String>> = pinnedYouTubePlaylistIdsFlow
 
