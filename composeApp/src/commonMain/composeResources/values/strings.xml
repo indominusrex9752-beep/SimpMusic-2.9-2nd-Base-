@@ -273,6 +273,9 @@
     <string name="pin_to_home">Pin to Home</string>
     <string name="unpin_from_home">Unpin from Home</string>
     <string name="not_interested">Not interested</string>
+    <string name="not_interested_count">%1$d hidden recommendations</string>
+    <string name="no_not_interested_items">No hidden recommendations</string>
+    <string name="restore_recommendation">Tap to restore this %1$s recommendation</string>
     <string name="no_YouTube_playlists">No YouTube Playlists</string>
     <string name="track">track(s)</string>
     <string name="save_to_local_playlist">Save to local playlist</string>
