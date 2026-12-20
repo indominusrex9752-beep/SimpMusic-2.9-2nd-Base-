@@ -49,7 +49,7 @@ actual fun startCloudSync() {
                 return@launch
             }
 
-            Toast.makeText(context, "SimpCloud sync started", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "SimpCloud: Syncing now…", Toast.LENGTH_SHORT).show()
             val playback: CloudSyncPlaybackSync = getKoin().get()
             val settings: CloudSyncSettingsSync = getKoin().get()
             val playbackResult = withContext(Dispatchers.IO) {
@@ -60,7 +60,7 @@ actual fun startCloudSync() {
             }
             Toast.makeText(
                 context,
-                "Sync complete: ${playbackResult.uploaded} uploaded, ${playbackResult.downloaded} downloaded; ${settingsResult.uploadedCategories} settings uploaded, ${settingsResult.downloadedCategories} applied",
+                "SimpCloud sync complete\nUploaded: ${playbackResult.uploaded}\nDownloaded: ${playbackResult.downloaded}",
                 Toast.LENGTH_LONG,
             ).show()
         } catch (cancel: CancellationException) {
@@ -68,7 +68,7 @@ actual fun startCloudSync() {
         } catch (failure: Exception) {
             Toast.makeText(
                 context,
-                failure.message ?: "SimpCloud sync failed",
+                "SimpCloud sync failed: ${failure.message ?: "Unknown error"}",
                 Toast.LENGTH_LONG,
             ).show()
         } finally {
