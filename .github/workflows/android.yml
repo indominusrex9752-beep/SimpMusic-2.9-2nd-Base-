@@ -32,6 +32,16 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "::error::SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY must both be configured."
+            exit 1
+          fi
+          case "$SUPABASE_URL" in
+            */rest/v1* )
+              echo "::error::SUPABASE_URL must be the project root URL, without /rest/v1."
+              exit 1
+              ;;
+          esac
           printf '\nisFullBuild=true\n' >> ./gradle.properties
           : > ./local.properties
           printf '%s\n' "SENTRY_DSN=$SENTRY_DSN" >> ./local.properties
