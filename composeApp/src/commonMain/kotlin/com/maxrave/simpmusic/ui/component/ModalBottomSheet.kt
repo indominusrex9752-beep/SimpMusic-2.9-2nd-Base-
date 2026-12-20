@@ -3223,6 +3223,9 @@ fun PlaylistBottomSheet(
     shareCard: ShareCardItem? = null,
     localPlaylistRepository: LocalPlaylistRepository = koinInject(),
     playlistRepository: PlaylistRepository = koinInject(),
+    /** Optional Home-library pin action, shown only when the caller supplies a toggle. */
+    isPinnedOnHome: Boolean = false,
+    onTogglePinOnHome: (() -> Unit)? = null,
 ) {
     var shareImage by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
@@ -3347,6 +3350,17 @@ fun PlaylistBottomSheet(
                         enable = addToQueueBlock == null,
                     ) {
                         onAddToQueue()
+                        hideModalBottomSheet()
+                    }
+                }
+                if (onTogglePinOnHome != null) {
+                    ActionButton(
+                        icon = SimpIcons.PushPin,
+                        textString = stringResource(
+                            if (isPinnedOnHome) Res.string.unpin_from_home else Res.string.pin_to_home,
+                        ),
+                    ) {
+                        onTogglePinOnHome.invoke()
                         hideModalBottomSheet()
                     }
                 }
