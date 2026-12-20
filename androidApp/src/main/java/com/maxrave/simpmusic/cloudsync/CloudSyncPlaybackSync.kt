@@ -16,11 +16,14 @@ import kotlinx.datetime.toLocalDateTime
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
 import java.time.Instant as JavaInstant
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlin.time.Instant
 
 data class CloudSyncResult(val uploaded: Int, val downloaded: Int)
@@ -40,6 +43,11 @@ class CloudSyncPlaybackSync(
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences("simpcloud_device", Context.MODE_PRIVATE)
     private val syncMutex = Mutex()
+    private val httpClient = OkHttpClient.Builder()
+        .connectTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .readTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .writeTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .build()
 
     suspend fun syncNow(): CloudSyncResult = syncMutex.withLock {
         withContext(Dispatchers.IO) {
@@ -228,34 +236,25 @@ class CloudSyncPlaybackSync(
         body: String? = null,
         prefer: String? = null,
     ): String = withContext(Dispatchers.IO) {
-        val connection = URL("${BuildKonfig.supabaseUrl.trimEnd('/')}/rest/v1/$path")
-            .openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = method
-            connection.connectTimeout = TIMEOUT_MS
-            connection.readTimeout = TIMEOUT_MS
-            connection.setRequestProperty("apikey", BuildKonfig.supabasePublishableKey)
-            connection.setRequestProperty("Authorization", "Bearer $token")
-            connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("Content-Type", "application/json")
-            prefer?.let { connection.setRequestProperty("Prefer", it) }
-            if (body != null) {
-                connection.doOutput = true
-                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            }
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val response = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            if (status !in 200..299) {
-                val message = runCatching { JSONObject(response).optString("message") }.getOrNull()
+        val requestBuilder = Request.Builder()
+            .url("${BuildKonfig.supabaseUrl.trimEnd('/')}/rest/v1/$path")
+            .header("apikey", BuildKonfig.supabasePublishableKey)
+            .header("Authorization", "Bearer $token")
+            .header("Accept", "application/json")
+            .header("Content-Type", "application/json")
+        prefer?.let { requestBuilder.header("Prefer", it) }
+        val requestBody = body?.toRequestBody(JSON_MEDIA_TYPE)
+        val request = requestBuilder.method(method, requestBody).build()
+        httpClient.newCall(request).execute().use { response ->
+            val responseText = response.body.string()
+            if (!response.isSuccessful) {
+                val message = runCatching { JSONObject(responseText).optString("message") }.getOrNull()
                 throw IOException(
-                    "Cloud sync request failed ($status): " +
-                        (message?.takeIf { it.isNotBlank() } ?: response.take(180)),
+                    "Cloud sync request failed (${response.code}): " +
+                        (message?.takeIf { it.isNotBlank() } ?: responseText.take(180)),
                 )
             }
-            response
-        } finally {
-            connection.disconnect()
+            responseText
         }
     }
 
@@ -272,5 +271,6 @@ class CloudSyncPlaybackSync(
         const val KEY_DEVICE = "device_key"
         const val BATCH_SIZE = 200
         const val TIMEOUT_MS = 20_000
+        val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }
