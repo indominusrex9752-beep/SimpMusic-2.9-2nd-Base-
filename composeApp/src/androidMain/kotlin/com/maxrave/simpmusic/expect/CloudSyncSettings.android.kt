@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
 import org.koin.mp.KoinPlatform.getKoin
 
 private val cloudSyncActionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+private var cloudSyncInProgress = false
 
 actual fun openCloudSyncSettings() {
     val context: Context = getKoin().get()
@@ -27,12 +28,17 @@ actual fun openCloudSyncSettings() {
 
 actual fun startCloudSync() {
     val context: Context = getKoin().get()
+    if (cloudSyncInProgress) {
+        Toast.makeText(context, "SimpCloud sync is already running", Toast.LENGTH_SHORT).show()
+        return
+    }
     val auth: CloudSyncAuth = getKoin().get()
     if (!auth.isConfigured || auth.authenticatedEmail().isNullOrBlank()) {
         openCloudSyncSettings()
         return
     }
 
+    cloudSyncInProgress = true
     cloudSyncActionScope.launch {
         Toast.makeText(context, "SimpCloud sync started", Toast.LENGTH_SHORT).show()
         try {
@@ -57,6 +63,8 @@ actual fun startCloudSync() {
                 failure.message ?: "SimpCloud sync failed",
                 Toast.LENGTH_LONG,
             ).show()
+        } finally {
+            cloudSyncInProgress = false
         }
     }
 }
