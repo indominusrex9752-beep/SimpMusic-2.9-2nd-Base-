@@ -54,10 +54,11 @@ class CloudSyncPlaybackSync(
             val credentials = auth.cloudCredentials()
                 ?: throw IllegalStateException("Connect your Google account before syncing.")
             val deviceKey = deviceKey()
-            val deviceCreatedAt = registerDevice(credentials.userId, credentials.accessToken, deviceKey)
-            val from = Instant.fromEpochMilliseconds(
-                parseServerInstant(deviceCreatedAt).toEpochMilli(),
-            ).toLocalDateTime(TimeZone.UTC)
+            registerDevice(credentials.userId, credentials.accessToken, deviceKey)
+            // Only this device's own rows have deviceId == null. Remote rows carry both
+            // syncId and deviceId, so scanning the full local history is safe and also
+            // catches plays recorded before the user first connected SimpCloud.
+            val from = Instant.fromEpochMilliseconds(0).toLocalDateTime(TimeZone.UTC)
 
             // Give pre-cloud local plays stable IDs once. Remote rows have a non-null deviceId
             // and are therefore never re-uploaded as this device's own listening history.
