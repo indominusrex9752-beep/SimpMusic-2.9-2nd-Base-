@@ -39,7 +39,7 @@ class CloudSyncActionReceiver : BroadcastReceiver() {
                 val settings: CloudSyncSettingsSync = getKoin().get()
                 val playbackResult = playback.syncNow()
                 settings.syncNow()
-                showToast(context, "SimpCloud sync complete\nUploaded: ${playbackResult.uploaded}\nDownloaded: ${playbackResult.downloaded}", Toast.LENGTH_LONG)
+                showToast(context, "SimpCloud ✓  ↑${playbackResult.uploaded}  ↓${playbackResult.downloaded}", Toast.LENGTH_LONG)
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (failure: Exception) {
