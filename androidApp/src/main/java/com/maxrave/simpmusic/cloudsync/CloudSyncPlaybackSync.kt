@@ -136,6 +136,8 @@ class CloudSyncPlaybackSync(
                     for (index in 0 until page.length()) add(page.getJSONObject(index).getString("sync_id"))
                 }
                 val existingIds = if (pageSyncIds.isEmpty()) emptySet() else dao.existingSyncIds(pageSyncIds).toHashSet()
+                val importedEvents = mutableListOf<PlaybackEventEntity>()
+                val importedArtists = mutableListOf<List<String>>()
                 for (index in 0 until page.length()) {
                     val row = page.getJSONObject(index)
                     newestCursor = newerCursor(newestCursor, row.getString("created_at"))
@@ -159,20 +161,21 @@ class CloudSyncPlaybackSync(
                             artistArray.optString(artistIndex).takeIf { it.isNotBlank() }?.let(::add)
                         }
                     }
-                    dao.insertEventWithArtists(
-                        PlaybackEventEntity(
-                            timestamp = timestamp,
-                            videoId = row.getString("video_id"),
-                            albumBrowseId = if (row.isNull("album_browse_id")) null else row.optString("album_browse_id"),
-                            durationSecond = row.optLong("duration_seconds"),
-                            listenedSecond = row.optLong("listened_seconds"),
-                            syncId = syncId,
-                            deviceId = if (row.getString("device_key") == deviceKey) null else row.getString("device_key"),
-                        ),
-                        artists,
+                    importedEvents += PlaybackEventEntity(
+                        timestamp = timestamp,
+                        videoId = row.getString("video_id"),
+                        albumBrowseId = if (row.isNull("album_browse_id")) null else row.optString("album_browse_id"),
+                        durationSecond = row.optLong("duration_seconds"),
+                        listenedSecond = row.optLong("listened_seconds"),
+                        syncId = syncId,
+                        deviceId = if (row.getString("device_key") == deviceKey) null else row.getString("device_key"),
                     )
-                    downloaded++
+                    importedArtists += artists
                 }
+                // One Room transaction per page instead of one transaction per event. Large first
+                // reconciliations otherwise spend most of their time committing hundreds of tiny
+                // inserts and artist-link writes.
+                downloaded += dao.insertEventsWithArtists(importedEvents, importedArtists)
                 if (page.length() < BATCH_SIZE) break
                 offset += page.length()
             }
