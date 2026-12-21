@@ -284,6 +284,10 @@
                 android:resource="@xml/shortcuts" />
         </activity-alias>
 
+        <receiver
+            android:name=".cloudsync.CloudSyncActionReceiver"
+            android:exported="false" />
+
         <activity
             android:name=".cloudsync.CloudSyncActivity"
             android:exported="true"
