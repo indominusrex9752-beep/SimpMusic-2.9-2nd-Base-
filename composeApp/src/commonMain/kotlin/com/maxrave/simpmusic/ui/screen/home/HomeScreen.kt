@@ -949,9 +949,17 @@ fun HomeScreen(
                                             )
                                             Box(
                                                 Modifier.fillMaxSize()
-                                                    .angledGradientBackground(
-                                                        listOf(pageBackground.copy(alpha = 0.6f), pageBackground),
-                                                        25f,
+                                                    // Fade the artwork overlay back into the LazyColumn's
+                                                    // shared gradient instead of painting an opaque
+                                                    // pageBackground rectangle behind the first shelf.
+                                                    .background(
+                                                        Brush.verticalGradient(
+                                                            listOf(
+                                                                pageBackground.copy(alpha = 0.18f),
+                                                                pageBackground.copy(alpha = 0.48f),
+                                                                Color.Transparent,
+                                                            ),
+                                                        ),
                                                     ),
                                             )
                                         }
@@ -1198,16 +1206,10 @@ fun HomeScreen(
                                 WindowInsets.statusBars,
                             ),
                 )
-                // The avatar stays put and the chips scroll only to its right, clipped there instead of
-                // passing over it, each end faded while chips wait past that edge. On a phone held
-                // upright Create rides at the end of the chip row: the row is at least as wide as its
-                // strip, so at rest Create sits at the right edge, and a Mood that opens wide pushes it
-                // along instead of sliding under it. On Desktop and in landscape Create stays put at the
-                // right edge, like the avatar.
-                val createPinned = getPlatform() == Platform.Desktop || getScreenSizeInfo().let { it.wDP >= it.hDP }
+                // V22 toolbar geometry: account on the left, only All/Mood scroll, then
+                // the fixed Sync action immediately before the fixed Create (+ / Settings) group.
                 val chipHeadFade by animateFloatAsState(if (chipRowState.canScrollBackward) 1f else 0f)
                 val chipTailFade by animateFloatAsState(if (chipRowState.canScrollForward) 1f else 0f)
-                // Notifications moved into the avatar menu, Listen Together into the Create sheet.
                 val createActions: @Composable () -> Unit = {
                     CreateActions(
                         backdrop = chipBackdrop,
@@ -1216,10 +1218,7 @@ fun HomeScreen(
                     )
                 }
                 Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .height(56.dp),
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.padding(start = 16.dp, end = 8.dp)) {
@@ -1229,34 +1228,17 @@ fun HomeScreen(
                             navController = navController,
                         )
                     }
-                    // Keep the manual SimpCloud action beside the account control, outside the
-                    // horizontally scrolling mood chips, so its position never drifts with the row.
-                    Box(Modifier.padding(end = 8.dp)) {
-                        LiquidGlassIconButton(
-                            backdrop = chipBackdrop,
-                            imageVector = SimpIcons.Sync,
-                            modifier = Modifier.size(48.dp).semantics {
-                                contentDescription = "SimpCloud sync"
-                            },
-                        ) {
-                            startCloudSync()
-                        }
-                    }
                     BoxWithConstraints(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
+                        Modifier.weight(1f).fillMaxHeight(),
                     ) {
                         Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxHeight()
-                                    .chipStripEdgeFades(32.dp, start = { chipHeadFade }, end = { chipTailFade })
-                                    .mouseDragScroll(chipRowState)
-                                    .horizontalScroll(chipRowState)
-                                    .widthIn(min = maxWidth)
-                                    .padding(end = if (createPinned) 0.dp else 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .chipStripEdgeFades(32.dp, start = { chipHeadFade }, end = { chipTailFade })
+                                .mouseDragScroll(chipRowState)
+                                .horizontalScroll(chipRowState)
+                                .widthIn(min = maxWidth),
+                            horizontalArrangement = Arrangement.Start,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row(
@@ -1286,14 +1268,20 @@ fun HomeScreen(
                                     backdrop = chipBackdrop,
                                 )
                             }
-                            if (!createPinned) {
-                                Box(Modifier.padding(start = 8.dp)) { createActions() }
-                            }
                         }
                     }
-                    if (createPinned) {
-                        Box(Modifier.padding(start = 8.dp, end = 16.dp)) { createActions() }
+                    Box(Modifier.padding(horizontal = 6.dp)) {
+                        LiquidGlassIconButton(
+                            backdrop = chipBackdrop,
+                            imageVector = SimpIcons.Sync,
+                            modifier = Modifier.size(48.dp).semantics {
+                                contentDescription = "SimpCloud sync"
+                            },
+                        ) {
+                            startCloudSync()
+                        }
                     }
+                    Box(Modifier.padding(end = 16.dp)) { createActions() }
                 }
             }
         }
