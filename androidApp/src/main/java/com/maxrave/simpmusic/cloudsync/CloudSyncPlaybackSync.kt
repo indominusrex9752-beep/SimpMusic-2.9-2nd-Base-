@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -55,25 +56,29 @@ class CloudSyncPlaybackSync(
                 ?: throw IllegalStateException("Connect your Google account before syncing.")
             val deviceKey = deviceKey()
             registerDevice(credentials.userId, credentials.accessToken, deviceKey)
-            // Only this device's own rows have deviceId == null. Remote rows carry both
-            // syncId and deviceId, so scanning the full local history is safe and also
-            // catches plays recorded before the user first connected SimpCloud.
-            val from = Instant.fromEpochMilliseconds(0).toLocalDateTime(TimeZone.UTC)
-
-            // Give pre-cloud local plays stable IDs once. Remote rows have a non-null deviceId
-            // and are therefore never re-uploaded as this device's own listening history.
-            dao.eventsWithoutSyncId(from).forEach { event ->
-                dao.setEventSyncId(event.eventId, UUID.randomUUID().toString())
+            // Upload only rows after a durable (timestamp, eventId) cursor. The first run
+            // deliberately starts at the beginning, so pre-cloud history is backfilled once;
+            // later runs do not rescan and re-POST the entire listening database.
+            val uploadTime = preferences.getString(KEY_UPLOAD_CURSOR_TIME, null)
+                ?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
+                ?: LocalDateTime(1970, 1, 1, 0, 0)
+            val uploadEventId = preferences.getLong(KEY_UPLOAD_CURSOR_EVENT_ID, 0L)
+            val pendingEvents = dao.ownEventsAfter(uploadTime, uploadEventId).map { event ->
+                val syncId = event.syncId ?: UUID.randomUUID().toString().also {
+                    dao.setEventSyncId(event.eventId, it)
+                }
+                event.copy(syncId = syncId)
             }
 
-            val localIds = dao.ownEventSyncIdsSince(from).distinct()
             var uploaded = 0
-            localIds.chunked(BATCH_SIZE).forEach { batch ->
+            pendingEvents.chunked(BATCH_SIZE).forEach { batch ->
+                val eventIds = batch.map { it.eventId }
+                val artistLinks = dao.eventArtistsForEvents(eventIds).groupBy { it.eventId }
                 val rows = JSONArray()
-                dao.eventsBySyncId(batch).forEach { event ->
+                batch.forEach { event ->
                     val syncId = event.syncId ?: return@forEach
                     val artists = JSONArray()
-                    dao.eventArtists(event.eventId).distinct().forEach { artistId -> artists.put(artistId) }
+                    artistLinks[event.eventId].orEmpty().map { it.channelId }.distinct().forEach(artists::put)
                     val eventZone = TimeZone.currentSystemDefault()
                     val eventInstant = event.timestamp.toInstant(eventZone)
                     val eventOffsetMinutes = java.time.ZoneId.systemDefault().rules
@@ -104,8 +109,19 @@ class CloudSyncPlaybackSync(
                     uploaded += JSONArray(response).length()
                 }
             }
+            // Advance only after every upload batch succeeds. A failed batch leaves the cursor
+            // untouched, so the next attempt safely retries using ignore-duplicates.
+            pendingEvents.lastOrNull()?.let { last ->
+                preferences.edit()
+                    .putString(KEY_UPLOAD_CURSOR_TIME, last.timestamp.toString())
+                    .putLong(KEY_UPLOAD_CURSOR_EVENT_ID, last.eventId)
+                    .commit()
+            }
 
-            val cursor = readOrCreateSyncState(credentials.userId, credentials.accessToken, deviceKey)
+            val storedCursor = readOrCreateSyncState(credentials.userId, credentials.accessToken, deviceKey)
+            // One full pass after upgrading repairs older partial downloads from earlier versions.
+            val fullReconcile = !preferences.getBoolean(KEY_FULL_RECONCILE_DONE, false)
+            val cursor = if (fullReconcile) null else storedCursor
             var newestCursor = cursor
             var offset = 0
             var downloaded = 0
@@ -116,13 +132,17 @@ class CloudSyncPlaybackSync(
                         (cursor?.let { "&created_at=gte.${encode(it)}" } ?: "") +
                         "&order=created_at.asc,id.asc&limit=$BATCH_SIZE&offset=$offset"
                 val page = JSONArray(request("GET", query, credentials.accessToken))
+                val pageSyncIds = buildList {
+                    for (index in 0 until page.length()) add(page.getJSONObject(index).getString("sync_id"))
+                }
+                val existingIds = dao.existingSyncIds(pageSyncIds).toHashSet()
                 for (index in 0 until page.length()) {
                     val row = page.getJSONObject(index)
                     newestCursor = newerCursor(newestCursor, row.getString("created_at"))
                     if (row.getString("device_key") == deviceKey) continue
 
                     val syncId = row.getString("sync_id")
-                    if (dao.eventCount(syncId) > 0) continue
+                    if (syncId in existingIds) continue
 
                     val playedAt = parseServerInstant(row.getString("played_at")).toEpochMilli()
                     // Reconstruct the original play's wall-clock time. Legacy rows have
@@ -169,6 +189,9 @@ class CloudSyncPlaybackSync(
                 state.toString(),
                 "return=minimal",
             )
+            if (fullReconcile) {
+                preferences.edit().putBoolean(KEY_FULL_RECONCILE_DONE, true).commit()
+            }
             CloudSyncResult(uploaded, downloaded)
         }
     }
@@ -282,6 +305,9 @@ class CloudSyncPlaybackSync(
 
     private companion object {
         const val KEY_DEVICE = "device_key"
+        const val KEY_UPLOAD_CURSOR_TIME = "upload_cursor_time"
+        const val KEY_UPLOAD_CURSOR_EVENT_ID = "upload_cursor_event_id"
+        const val KEY_FULL_RECONCILE_DONE = "full_reconcile_done_v2"
         const val BATCH_SIZE = 200
         const val TIMEOUT_MS = 20_000L
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
