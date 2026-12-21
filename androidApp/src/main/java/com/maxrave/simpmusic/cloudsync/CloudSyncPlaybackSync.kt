@@ -78,7 +78,7 @@ class CloudSyncPlaybackSync(
                 batch.forEach { event ->
                     val syncId = event.syncId ?: return@forEach
                     val artists = JSONArray()
-                    artistLinks[event.eventId].orEmpty().map { it.channelId }.distinct().forEach(artists::put)
+                    artistLinks[event.eventId].orEmpty().map { it.channelId }.distinct().forEach { artistId -> artists.put(artistId) }
                     val eventZone = TimeZone.currentSystemDefault()
                     val eventInstant = event.timestamp.toInstant(eventZone)
                     val eventOffsetMinutes = java.time.ZoneId.systemDefault().rules
@@ -135,7 +135,7 @@ class CloudSyncPlaybackSync(
                 val pageSyncIds = buildList {
                     for (index in 0 until page.length()) add(page.getJSONObject(index).getString("sync_id"))
                 }
-                val existingIds = dao.existingSyncIds(pageSyncIds).toHashSet()
+                val existingIds = if (pageSyncIds.isEmpty()) emptySet() else dao.existingSyncIds(pageSyncIds).toHashSet()
                 for (index in 0 until page.length()) {
                     val row = page.getJSONObject(index)
                     newestCursor = newerCursor(newestCursor, row.getString("created_at"))
