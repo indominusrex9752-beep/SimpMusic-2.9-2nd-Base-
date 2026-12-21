@@ -868,10 +868,6 @@ fun HomeScreen(
                     }
                     LazyColumn(
                         state = scrollState,
-                        // Keep the Home gradient continuous behind the pinned YouTube playlist
-                        // shelf and the recommendation shelves. A per-item gradient restarted
-                        // below the playlist row and produced a visible background seam.
-                        modifier = Modifier.angledGradientBackground(listOf(animatedColor, pageBackground), 25f),
                         // The overlay header is accounted for exactly once by the first content
                         // item below. Applying contentPadding here as well double-offsets the
                         // first Home shelf whenever the regular shelf spacer is present.
@@ -880,11 +876,6 @@ fun HomeScreen(
                         if (homeYouTubePlaylists.isNotEmpty()) {
                             item(key = "youtube_library_playlists") {
                                 Column(modifier = Modifier.fillMaxWidth()) {
-                                    Spacer(
-                                        Modifier.height(
-                                            with(LocalDensity.current) { topAppBarHeightPx.toDp() } + 8.dp,
-                                        ),
-                                    )
                                     Text(
                                         text = stringResource(Res.string.your_youtube_playlists),
                                         style = typo().headlineMedium,
@@ -934,7 +925,7 @@ fun HomeScreen(
                                                 layout(constraints.maxWidth, constraints.maxHeight) {
                                                     placeable.place(0, 0)
                                                 }
-                                            },
+                                            }.angledGradientBackground(listOf(animatedColor, pageBackground), 25f),
                                     ) {
                                         if (headerImage != null && !headerImageFailed) {
                                             AsyncImage(
@@ -948,18 +939,11 @@ fun HomeScreen(
                                                 modifier = Modifier.fillMaxSize(),
                                             )
                                             Box(
-                                                Modifier.fillMaxSize()
-                                                    // Fade the artwork overlay back into the LazyColumn's
-                                                    // shared gradient instead of painting an opaque
-                                                    // pageBackground rectangle behind the first shelf.
-                                                    .background(
-                                                        Brush.verticalGradient(
-                                                            listOf(
-                                                                pageBackground.copy(alpha = 0.18f),
-                                                                pageBackground.copy(alpha = 0.48f),
-                                                                Color.Transparent,
-                                                            ),
-                                                        ),
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .angledGradientBackground(
+                                                        listOf(pageBackground.copy(alpha = 0.6f), pageBackground),
+                                                        25f,
                                                     ),
                                             )
                                         }
@@ -976,7 +960,7 @@ fun HomeScreen(
                                         Modifier
                                             .padding(horizontal = 15.dp),
                                 ) {
-                                    if (index == 0 && homeYouTubePlaylists.isEmpty()) {
+                                    if (index == 0) {
                                         // If the pinned playlist shelf is present it already owns
                                         // the one top offset. Otherwise the first recommendation
                                         // shelf starts below the overlaid Home header here.
