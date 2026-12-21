@@ -139,8 +139,9 @@ class CloudSyncPlaybackSync(
                 for (index in 0 until page.length()) {
                     val row = page.getJSONObject(index)
                     newestCursor = newerCursor(newestCursor, row.getString("created_at"))
-                    if (row.getString("device_key") == deviceKey) continue
-
+                    // Do not blindly skip this device's rows during reconciliation: an older
+                    // partial sync may have advanced its cursor while a local row was absent.
+                    // The batched syncId lookup above makes importing a missing own row safe.
                     val syncId = row.getString("sync_id")
                     if (syncId in existingIds) continue
 
@@ -166,7 +167,7 @@ class CloudSyncPlaybackSync(
                             durationSecond = row.optLong("duration_seconds"),
                             listenedSecond = row.optLong("listened_seconds"),
                             syncId = syncId,
-                            deviceId = row.getString("device_key"),
+                            deviceId = if (row.getString("device_key") == deviceKey) null else row.getString("device_key"),
                         ),
                         artists,
                     )
