@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class CloudSyncActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         if (!syncInProgress.compareAndSet(false, true)) {
-            Toast.makeText(context, "SimpCloud sync is already running", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "A SimpCloud sync is already running.", Toast.LENGTH_LONG).show()
             return
         }
         val pendingResult = goAsync()
@@ -39,11 +39,16 @@ class CloudSyncActionReceiver : BroadcastReceiver() {
                 val settings: CloudSyncSettingsSync = getKoin().get()
                 val playbackResult = playback.syncNow()
                 settings.syncNow()
-                showToast(context, "SimpCloud ✓  ↑${playbackResult.uploaded}  ↓${playbackResult.downloaded}", Toast.LENGTH_LONG)
+                showToast(
+                    context,
+                    "SimpCloud sync complete: ${playbackResult.uploaded} uploaded, ${playbackResult.downloaded} downloaded.",
+                    Toast.LENGTH_LONG,
+                )
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (failure: Exception) {
-                showToast(context, "SimpCloud sync failed: ${failure.message ?: "Unknown error"}", Toast.LENGTH_LONG)
+                val message = failure.message?.take(150) ?: "Please try again."
+                showToast(context, "SimpCloud sync failed: $message", Toast.LENGTH_LONG)
             } finally {
                 syncInProgress.set(false)
                 pendingResult.finish()
