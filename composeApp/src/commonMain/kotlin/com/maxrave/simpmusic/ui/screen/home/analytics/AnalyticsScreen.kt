@@ -762,6 +762,11 @@ private fun AnalyticsHeader(
                 CenterLoadingBox(modifier = Modifier.fillMaxSize())
             }
 
+        // Top tracks can be temporarily absent even when the period statistics have loaded.
+        // Do not show the "play music" empty state when the same period already has real plays.
+        topTrack == null && uiState.stats.data?.isEmpty == false ->
+            Box(Modifier.fillMaxWidth().height(16.dp))
+
         topTrack == null ->
             EmptyPeriodHeader(uiState, isPortrait, onStep)
 
