@@ -876,23 +876,15 @@ fun HomeScreen(
                         if (homeYouTubePlaylists.isNotEmpty()) {
                             item(key = "youtube_library_playlists") {
                                 Column(modifier = Modifier.fillMaxWidth()) {
-                                    // The overlaid Home toolbar covers the top of the scrolling content.
-                                    // When this shelf is first, it must own the initial offset.
-                                    Spacer(
-                                        Modifier.height(
-                                            with(LocalDensity.current) { topAppBarHeightPx.toDp() } + 8.dp,
-                                        ),
-                                    )
                                     Text(
                                         text = stringResource(Res.string.your_youtube_playlists),
                                         style = typo().headlineMedium,
                                         color = MaterialTheme.colorScheme.onBackground,
                                         maxLines = 1,
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 10.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                                     )
                                     LazyRow(
                                         modifier = Modifier.fillMaxWidth(),
-                                        contentPadding = PaddingValues(horizontal = 15.dp),
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
                                         items(
@@ -967,9 +959,9 @@ fun HomeScreen(
                                         Modifier
                                             .padding(horizontal = 15.dp),
                                 ) {
-                                    if (index == 0 && homeYouTubePlaylists.isEmpty()) {
-                                        // With no pinned playlist shelf, the first recommendation
-                                        // shelf owns the initial offset below the overlaid Home header.
+                                    if (index == 0) {
+                                        // Match the V22 layout: the first recommendation shelf always
+                                        // owns the initial offset below the overlaid Home header.
                                         Spacer(
                                             Modifier.height(
                                                 with(LocalDensity.current) { topAppBarHeightPx.toDp() } + 8.dp,
