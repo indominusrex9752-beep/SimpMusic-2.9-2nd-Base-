@@ -942,7 +942,18 @@ fun HomeScreen(
                                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 1.dp, vertical = 10.dp),
                                             )
                                             LazyRow(
-                                                modifier = Modifier.fillMaxWidth(),
+                                                modifier = Modifier.fillMaxWidth().layout { measurable, constraints ->
+                                                    val inset = 15.dp.roundToPx()
+                                                    val placeable = measurable.measure(
+                                                        constraints.copy(
+                                                            minWidth = constraints.maxWidth + inset * 2,
+                                                            maxWidth = constraints.maxWidth + inset * 2,
+                                                        ),
+                                                    )
+                                                    layout(constraints.maxWidth, placeable.height) {
+                                                        placeable.place(-inset, 0)
+                                                    }
+                                                },
                                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                             ) {
                                                 items(
