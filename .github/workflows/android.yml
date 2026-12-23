@@ -1,10 +1,7 @@
 name: SimpMusic Debug APK V23 (Ultimate SimpMusic 2.9)
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - "Ultimate-SimpMusic-2.9"
-    
+
 permissions:
   contents: read
 
