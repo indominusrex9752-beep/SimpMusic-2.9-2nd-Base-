@@ -1037,6 +1037,103 @@ fun HomeScreen(
                                 }
                             }
                         }
+                        // The playlist shelf must still render when recommendations have not
+                        // loaded yet. In that state it becomes the first content item itself,
+                        // retaining the V22 artwork overlay and top offset.
+                        if (homeShelves.isEmpty() && homeYouTubePlaylists.isNotEmpty()) {
+                            item(key = "youtube_library_playlists_fallback") {
+                                Box {
+                                    Box(
+                                        modifier = Modifier
+                                            .matchParentSize()
+                                            .layout { measurable, constraints ->
+                                                val height = constraints.maxHeight + HomeGlowOverflow.roundToPx()
+                                                val placeable = measurable.measure(
+                                                    constraints.copy(minHeight = height, maxHeight = height),
+                                                )
+                                                layout(constraints.maxWidth, constraints.maxHeight) {
+                                                    placeable.place(0, 0)
+                                                }
+                                            }.angledGradientBackground(listOf(animatedColor, pageBackground), 25f),
+                                    ) {
+                                        if (headerImage != null && !headerImageFailed) {
+                                            AsyncImage(
+                                                model = ImageRequest.Builder(LocalPlatformContext.current)
+                                                    .data(headerImage)
+                                                    .crossfade(550)
+                                                    .build(),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Crop,
+                                                onError = { headerImageFailed = true },
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                            Box(
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .angledGradientBackground(
+                                                        listOf(pageBackground.copy(alpha = 0.6f), pageBackground),
+                                                        25f,
+                                                    ),
+                                            )
+                                        }
+                                        Box(
+                                            Modifier.fillMaxWidth()
+                                                .fillMaxHeight(0.6f)
+                                                .align(Alignment.BottomCenter)
+                                                .background(artworkScrimBrush(pageBackground)),
+                                        )
+                                    }
+                                    Column(Modifier.padding(horizontal = 15.dp)) {
+                                        Spacer(
+                                            Modifier.height(
+                                                with(LocalDensity.current) { topAppBarHeightPx.toDp() } + 8.dp,
+                                            ),
+                                        )
+                                        Text(
+                                            text = stringResource(Res.string.your_youtube_playlists),
+                                            style = typo().headlineMedium,
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                            maxLines = 1,
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 1.dp, vertical = 10.dp),
+                                        )
+                                        LazyRow(
+                                            modifier = Modifier.fillMaxWidth().layout { measurable, constraints ->
+                                                val inset = 15.dp.roundToPx()
+                                                val placeable = measurable.measure(
+                                                    constraints.copy(
+                                                        minWidth = constraints.maxWidth + inset * 2,
+                                                        maxWidth = constraints.maxWidth + inset * 2,
+                                                    ),
+                                                )
+                                                layout(constraints.maxWidth, placeable.height) {
+                                                    placeable.place(-inset, 0)
+                                                }
+                                            },
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        ) {
+                                            items(
+                                                homeYouTubePlaylists,
+                                                key = { playlist -> playlist.browseId },
+                                            ) { playlist ->
+                                                HomeItemContentPlaylist(
+                                                    onClick = {
+                                                        navController.navigate(
+                                                            PlaylistDestination(
+                                                                playlistId = playlist.browseId,
+                                                                isYourYouTubePlaylist = true,
+                                                            ),
+                                                        )
+                                                    },
+                                                    onLongClick = { homePlaylistMenu = playlist },
+                                                    data = playlist,
+                                                )
+                                            }
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                    }
+                                }
+                            }
+                        }
                         item {
                             AnimatedVisibility(
                                 homeListState == ListState.PAGINATING,
