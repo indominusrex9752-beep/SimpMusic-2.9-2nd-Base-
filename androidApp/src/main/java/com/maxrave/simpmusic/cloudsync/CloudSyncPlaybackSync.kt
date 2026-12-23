@@ -135,8 +135,10 @@ class CloudSyncPlaybackSync(
             }
 
             val storedCursor = readOrCreateSyncState(credentials.userId, credentials.accessToken, deviceKey)
-            // One full pass after upgrading repairs older partial downloads from earlier versions.
-            val fullReconcile = !preferences.getBoolean(KEY_FULL_RECONCILE_DONE, false)
+            // One full pass per account after upgrading repairs older partial downloads from
+            // earlier versions without letting another account's preference suppress it.
+            val fullReconcileKey = "${KEY_FULL_RECONCILE_DONE}:${credentials.userId}"
+            val fullReconcile = !preferences.getBoolean(fullReconcileKey, false)
             val cursor = if (fullReconcile) null else storedCursor
             var newestCursor = cursor
             var offset = 0
@@ -210,7 +212,8 @@ class CloudSyncPlaybackSync(
                 "return=minimal",
             )
             if (fullReconcile) {
-                preferences.edit().putBoolean(KEY_FULL_RECONCILE_DONE, true).commit()
+                val reconcileSaved = preferences.edit().putBoolean(fullReconcileKey, true).commit()
+                if (!reconcileSaved) throw IOException("Could not save the SimpCloud download reconciliation state.")
             }
             CloudSyncResult(uploaded, downloaded)
         }
