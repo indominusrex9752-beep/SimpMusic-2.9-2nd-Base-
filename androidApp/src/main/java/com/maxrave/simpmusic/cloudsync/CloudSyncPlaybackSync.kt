@@ -56,13 +56,24 @@ class CloudSyncPlaybackSync(
                 ?: throw IllegalStateException("Connect your Google account before syncing.")
             val deviceKey = deviceKey()
             registerDevice(credentials.userId, credentials.accessToken, deviceKey)
-            // Upload only rows after a durable (timestamp, eventId) cursor. The first run
-            // deliberately starts at the beginning, so pre-cloud history is backfilled once;
-            // later runs do not rescan and re-POST the entire listening database.
-            val uploadTime = preferences.getString(KEY_UPLOAD_CURSOR_TIME, null)
-                ?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
-                ?: LocalDateTime(1970, 1, 1, 0, 0)
-            val uploadEventId = preferences.getLong(KEY_UPLOAD_CURSOR_EVENT_ID, 0L)
+            // A one-time full upload reconciliation repairs older installs whose incremental
+            // cursor may have advanced while some local rows were not uploaded. Stable sync IDs
+            // plus server-side ignore-duplicates make this safe and non-destructive.
+            // Keep the cursor per account so changing the connected Google account cannot skip
+            // history merely because another account used this device before.
+            val uploadReconcileKey = "${KEY_UPLOAD_RECONCILE_DONE}:${credentials.userId}"
+            val uploadCursorTimeKey = "${KEY_UPLOAD_CURSOR_TIME}:${credentials.userId}"
+            val uploadCursorEventIdKey = "${KEY_UPLOAD_CURSOR_EVENT_ID}:${credentials.userId}"
+            val fullUploadReconcile = !preferences.getBoolean(uploadReconcileKey, false)
+            val uploadTime =
+                if (fullUploadReconcile) {
+                    LocalDateTime(1970, 1, 1, 0, 0)
+                } else {
+                    preferences.getString(uploadCursorTimeKey, null)
+                        ?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
+                        ?: LocalDateTime(1970, 1, 1, 0, 0)
+                }
+            val uploadEventId = if (fullUploadReconcile) 0L else preferences.getLong(uploadCursorEventIdKey, 0L)
             val pendingEvents = dao.ownEventsAfter(uploadTime, uploadEventId).map { event ->
                 val syncId = event.syncId ?: UUID.randomUUID().toString().also {
                     dao.setEventSyncId(event.eventId, it)
@@ -112,10 +123,15 @@ class CloudSyncPlaybackSync(
             // Advance only after every upload batch succeeds. A failed batch leaves the cursor
             // untouched, so the next attempt safely retries using ignore-duplicates.
             pendingEvents.lastOrNull()?.let { last ->
-                preferences.edit()
-                    .putString(KEY_UPLOAD_CURSOR_TIME, last.timestamp.toString())
-                    .putLong(KEY_UPLOAD_CURSOR_EVENT_ID, last.eventId)
+                val cursorSaved = preferences.edit()
+                    .putString(uploadCursorTimeKey, last.timestamp.toString())
+                    .putLong(uploadCursorEventIdKey, last.eventId)
                     .commit()
+                if (!cursorSaved) throw IOException("Could not save the SimpCloud upload cursor.")
+            }
+            if (fullUploadReconcile) {
+                val reconcileSaved = preferences.edit().putBoolean(uploadReconcileKey, true).commit()
+                if (!reconcileSaved) throw IOException("Could not save the SimpCloud upload reconciliation state.")
             }
 
             val storedCursor = readOrCreateSyncState(credentials.userId, credentials.accessToken, deviceKey)
@@ -311,7 +327,8 @@ class CloudSyncPlaybackSync(
         const val KEY_DEVICE = "device_key"
         const val KEY_UPLOAD_CURSOR_TIME = "upload_cursor_time"
         const val KEY_UPLOAD_CURSOR_EVENT_ID = "upload_cursor_event_id"
-        const val KEY_FULL_RECONCILE_DONE = "full_reconcile_done_v2"
+        const val KEY_FULL_RECONCILE_DONE = "full_reconcile_done_v3"
+        const val KEY_UPLOAD_RECONCILE_DONE = "upload_full_reconcile_done_v1"
         const val BATCH_SIZE = 200
         const val TIMEOUT_MS = 20_000L
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
