@@ -1,6 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.home
 
-import com.maxrave.ktorext.getEngine
+import io.ktor.client.engine.cio.CIO
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -412,7 +412,7 @@ fun HomeScreen(
     // leaving the tint as it was.
     val headerImage by viewModel.homeBackground.collectAsStateWithLifecycle()
     var headerImageFailed by remember(headerImage) { mutableStateOf(false) }
-    val networkLoader = rememberNetworkLoader(HttpClient(getEngine()))
+    val networkLoader = rememberNetworkLoader(HttpClient(CIO))
     val dominantColorState =
         rememberDominantColorState(
             defaultColor = backgroundColor,
