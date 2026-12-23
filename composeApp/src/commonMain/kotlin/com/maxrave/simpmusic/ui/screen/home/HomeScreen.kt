@@ -873,41 +873,6 @@ fun HomeScreen(
                         // first Home shelf whenever the regular shelf spacer is present.
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        if (homeYouTubePlaylists.isNotEmpty()) {
-                            item(key = "youtube_library_playlists") {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    Text(
-                                        text = stringResource(Res.string.your_youtube_playlists),
-                                        style = typo().headlineMedium,
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                        maxLines = 1,
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                                    )
-                                    LazyRow(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                    ) {
-                                        items(
-                                            homeYouTubePlaylists,
-                                            key = { playlist -> playlist.browseId },
-                                        ) { playlist ->
-                                            HomeItemContentPlaylist(
-                                                onClick = {
-                                                    navController.navigate(
-                                                        PlaylistDestination(
-                                                            playlistId = playlist.browseId,
-                                                            isYourYouTubePlaylist = true,
-                                                        ),
-                                                    )
-                                                },
-                                                onLongClick = { homePlaylistMenu = playlist },
-                                                data = playlist,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
                         itemsIndexed(homeShelves, key = { _, item ->
                             item.hashCode().toString() + (mainHomeThumbnail ?: "nothumb")
                         }) { index, item ->
@@ -960,13 +925,46 @@ fun HomeScreen(
                                             .padding(horizontal = 15.dp),
                                 ) {
                                     if (index == 0) {
-                                        // Match the V22 layout: the first recommendation shelf always
-                                        // owns the initial offset below the overlaid Home header.
+                                        // The V22 glow belongs to the first LazyColumn item. Keep the
+                                        // YouTube playlist shelf inside that same item so the overlay
+                                        // is measured across both shelves instead of starting below it.
                                         Spacer(
                                             Modifier.height(
                                                 with(LocalDensity.current) { topAppBarHeightPx.toDp() } + 8.dp,
                                             ),
                                         )
+                                        if (homeYouTubePlaylists.isNotEmpty()) {
+                                            Text(
+                                                text = stringResource(Res.string.your_youtube_playlists),
+                                                style = typo().headlineMedium,
+                                                color = MaterialTheme.colorScheme.onBackground,
+                                                maxLines = 1,
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 1.dp, vertical = 10.dp),
+                                            )
+                                            LazyRow(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            ) {
+                                                items(
+                                                    homeYouTubePlaylists,
+                                                    key = { playlist -> playlist.browseId },
+                                                ) { playlist ->
+                                                    HomeItemContentPlaylist(
+                                                        onClick = {
+                                                            navController.navigate(
+                                                                PlaylistDestination(
+                                                                    playlistId = playlist.browseId,
+                                                                    isYourYouTubePlaylist = true,
+                                                                ),
+                                                            )
+                                                        },
+                                                        onLongClick = { homePlaylistMenu = playlist },
+                                                        data = playlist,
+                                                    )
+                                                }
+                                            }
+                                            Spacer(Modifier.height(8.dp))
+                                        }
                                     }
                                     // Android drops the 8dp over each section's title: the list's own 8dp
                                     // spacing already separates it from the shelf above.
