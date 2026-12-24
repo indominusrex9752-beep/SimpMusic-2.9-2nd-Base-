@@ -19,6 +19,7 @@ import coil3.request.CachePolicy
 import coil3.request.crossfade
 import com.maxrave.common.AppIdentity
 import com.maxrave.data.di.loader.loadAllModules
+import com.maxrave.data.librarysync.PlaybackSyncSignal
 import com.maxrave.domain.manager.DataStoreManager
 import com.maxrave.domain.repository.LibrarySyncPhoneRepository
 import com.maxrave.logger.Logger
@@ -32,6 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.debounce
 import multiplatform.network.cmptoast.AppContext
 import com.maxrave.ktorext.network.applyAppNetwork
 import okhttp3.OkHttpClient
@@ -96,6 +98,16 @@ class SimpMusicApplication :
         CloudSyncAutoSync(this).apply {
             scheduleLaunchSync()
             schedulePeriodicSync()
+        }
+
+        // Coalesce playback bursts, then queue a cloud sync after a play is persisted.
+        val cloudAutoSync = CloudSyncAutoSync(this)
+        applicationScope.launch {
+            PlaybackSyncSignal.events
+                .debounce(20_000)
+                .collect {
+                    cloudAutoSync.schedulePlaybackSync()
+                }
         }
 
         // Initialize and start AutoBackupScheduler
