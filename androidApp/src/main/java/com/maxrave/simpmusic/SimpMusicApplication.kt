@@ -25,12 +25,16 @@ import com.maxrave.domain.repository.LibrarySyncPhoneRepository
 import com.maxrave.logger.Logger
 import com.maxrave.simpmusic.di.viewModelModule
 import com.maxrave.simpmusic.cloudsync.CloudSyncAutoSync
+import com.maxrave.simpmusic.cloudsync.CloudSyncAuth
 import com.maxrave.simpmusic.cloudsync.cloudSyncModule
 import com.maxrave.simpmusic.service.backup.AutoBackupScheduler
 import com.maxrave.simpmusic.service.sync.LibrarySyncScheduler
 import com.maxrave.simpmusic.utils.NetworkFirstInterceptor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.debounce
@@ -95,9 +99,25 @@ class SimpMusicApplication :
         WorkManager.initialize(this, workConfig)
 
         // V23 SimpCloud sync is independent of the desktop LAN Library Sync.
-        CloudSyncAutoSync(this).apply {
-            scheduleLaunchSync()
-            schedulePeriodicSync()
+        val cloudAutoSync = CloudSyncAutoSync(this)
+        cloudAutoSync.scheduleLaunchSync()
+
+        // V22 parity: maintain an authenticated, user-scoped Supabase Realtime subscription.
+        // Each remote insert and socket reconnect schedules a catch-up sync.
+        val cloudSyncAuth = get<CloudSyncAuth>()
+        applicationScope.launch {
+            while (isActive) {
+                try {
+                    cloudSyncAuth.observePlaybackChanges {
+                        cloudAutoSync.scheduleRealtimeSync()
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.e("SimpCloud", "Realtime listener stopped; retrying", error)
+                    delay(5_000)
+                }
+            }
         }
 
         // Coalesce playback bursts, then queue a cloud sync after a play is persisted.
