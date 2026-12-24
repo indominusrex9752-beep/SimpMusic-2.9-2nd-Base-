@@ -121,7 +121,6 @@ class SimpMusicApplication :
         }
 
         // Coalesce playback bursts, then queue a cloud sync after a play is persisted.
-        val cloudAutoSync = CloudSyncAutoSync(this)
         applicationScope.launch {
             PlaybackSyncSignal.events
                 .debounce(20_000)
