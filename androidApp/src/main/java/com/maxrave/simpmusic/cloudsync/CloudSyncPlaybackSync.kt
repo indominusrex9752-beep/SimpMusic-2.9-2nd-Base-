@@ -56,25 +56,14 @@ class CloudSyncPlaybackSync(
                 ?: throw IllegalStateException("Connect your Google account before syncing.")
             val deviceKey = deviceKey()
             registerDevice(credentials.userId, credentials.accessToken, deviceKey)
-            // A one-time full upload reconciliation repairs older installs whose incremental
-            // cursor may have advanced while some local rows were not uploaded. Stable sync IDs
-            // plus server-side ignore-duplicates make this safe and non-destructive.
-            // Keep the cursor per account so changing the connected Google account cannot skip
-            // history merely because another account used this device before.
-            val uploadReconcileKey = "${KEY_UPLOAD_RECONCILE_DONE}:${credentials.userId}"
-            val uploadCursorTimeKey = "${KEY_UPLOAD_CURSOR_TIME}:${credentials.userId}"
-            val uploadCursorEventIdKey = "${KEY_UPLOAD_CURSOR_EVENT_ID}:${credentials.userId}"
-            val fullUploadReconcile = !preferences.getBoolean(uploadReconcileKey, false)
-            val uploadTime =
-                if (fullUploadReconcile) {
-                    LocalDateTime(1970, 1, 1, 0, 0)
-                } else {
-                    preferences.getString(uploadCursorTimeKey, null)
-                        ?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }
-                        ?: LocalDateTime(1970, 1, 1, 0, 0)
-                }
-            val uploadEventId = if (fullUploadReconcile) 0L else preferences.getLong(uploadCursorEventIdKey, 0L)
-            val pendingEvents = dao.ownEventsAfter(uploadTime, uploadEventId).map { event ->
+            // Reconcile existing local plays once, then advance by Room insertion ID.
+            // Playback timestamps are not a safe cursor because delayed events can be inserted
+            // after newer-timestamp events and otherwise be skipped permanently.
+            val insertionReconcileKey = "${KEY_UPLOAD_INSERTION_RECONCILE_DONE}:${credentials.userId}"
+            val insertionCursorKey = "${KEY_UPLOAD_INSERTION_CURSOR}:${credentials.userId}"
+            val fullInsertionReconcile = !preferences.getBoolean(insertionReconcileKey, false)
+            val insertionCursor = if (fullInsertionReconcile) 0L else preferences.getLong(insertionCursorKey, 0L)
+            val pendingEvents = dao.ownEventsAfterId(insertionCursor).map { event ->
                 val syncId = event.syncId ?: UUID.randomUUID().toString().also {
                     dao.setEventSyncId(event.eventId, it)
                 }
@@ -120,17 +109,14 @@ class CloudSyncPlaybackSync(
                     uploaded += JSONArray(response).length()
                 }
             }
-            // Advance only after every upload batch succeeds. A failed batch leaves the cursor
-            // untouched, so the next attempt safely retries using ignore-duplicates.
+            // Advance only after every upload batch succeeds. Insertion IDs remain monotonic
+            // even when playback timestamps arrive out of order.
             pendingEvents.lastOrNull()?.let { last ->
-                val cursorSaved = preferences.edit()
-                    .putString(uploadCursorTimeKey, last.timestamp.toString())
-                    .putLong(uploadCursorEventIdKey, last.eventId)
-                    .commit()
+                val cursorSaved = preferences.edit().putLong(insertionCursorKey, last.eventId).commit()
                 if (!cursorSaved) throw IOException("Could not save the SimpCloud upload cursor.")
             }
-            if (fullUploadReconcile) {
-                val reconcileSaved = preferences.edit().putBoolean(uploadReconcileKey, true).commit()
+            if (fullInsertionReconcile) {
+                val reconcileSaved = preferences.edit().putBoolean(insertionReconcileKey, true).commit()
                 if (!reconcileSaved) throw IOException("Could not save the SimpCloud upload reconciliation state.")
             }
 
@@ -332,6 +318,8 @@ class CloudSyncPlaybackSync(
         const val KEY_UPLOAD_CURSOR_EVENT_ID = "upload_cursor_event_id"
         const val KEY_FULL_RECONCILE_DONE = "full_reconcile_done_v3"
         const val KEY_UPLOAD_RECONCILE_DONE = "upload_full_reconcile_done_v1"
+        const val KEY_UPLOAD_INSERTION_RECONCILE_DONE = "upload_insertion_reconcile_done_v1"
+        const val KEY_UPLOAD_INSERTION_CURSOR = "upload_insertion_cursor_v1"
         const val BATCH_SIZE = 200
         const val TIMEOUT_MS = 20_000L
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
