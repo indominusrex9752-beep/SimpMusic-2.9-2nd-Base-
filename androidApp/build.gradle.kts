@@ -162,6 +162,7 @@ android {
 dependencies {
     // Supabase Auth uses PKCE and a dedicated V23 Android callback scheme.
     implementation("io.github.jan-tennert.supabase:auth-kt:3.9.0")
+    implementation("io.github.jan-tennert.supabase:realtime-kt:3.9.0")
     implementation(libs.ktor.client.okhttp)
     implementation(libs.okhttp3.okhttp)
     implementation(libs.datastore.preferences)
