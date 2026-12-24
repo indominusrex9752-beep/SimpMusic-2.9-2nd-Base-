@@ -55,15 +55,20 @@ class CloudSyncPlaybackSync(
             val credentials = auth.cloudCredentials()
                 ?: throw IllegalStateException("Connect your Google account before syncing.")
             val deviceKey = deviceKey()
-            registerDevice(credentials.userId, credentials.accessToken, deviceKey)
-            // Reconcile existing local plays once, then advance by Room insertion ID.
+            val deviceCreatedAt = registerDevice(credentials.userId, credentials.accessToken, deviceKey)
+            // V22 only uploaded plays from this device's SimpCloud registration date onward.
+            // Keep that boundary while using the safer insertion-ID cursor for late-arriving events.
+            val uploadFrom = Instant.fromEpochMilliseconds(
+                parseServerInstant(deviceCreatedAt).toEpochMilli(),
+            ).toLocalDateTime(TimeZone.UTC)
+            // Reconcile eligible local plays once, then advance by Room insertion ID.
             // Playback timestamps are not a safe cursor because delayed events can be inserted
             // after newer-timestamp events and otherwise be skipped permanently.
             val insertionReconcileKey = "${KEY_UPLOAD_INSERTION_RECONCILE_DONE}:${credentials.userId}"
             val insertionCursorKey = "${KEY_UPLOAD_INSERTION_CURSOR}:${credentials.userId}"
             val fullInsertionReconcile = !preferences.getBoolean(insertionReconcileKey, false)
             val insertionCursor = if (fullInsertionReconcile) 0L else preferences.getLong(insertionCursorKey, 0L)
-            val pendingEvents = dao.ownEventsAfterId(insertionCursor).map { event ->
+            val pendingEvents = dao.ownEventsAfterIdSince(insertionCursor, uploadFrom).map { event ->
                 val syncId = event.syncId ?: UUID.randomUUID().toString().also {
                     dao.setEventSyncId(event.eventId, it)
                 }
@@ -145,11 +150,10 @@ class CloudSyncPlaybackSync(
                 for (index in 0 until page.length()) {
                     val row = page.getJSONObject(index)
                     newestCursor = newerCursor(newestCursor, row.getString("created_at"))
-                    // Do not blindly skip this device's rows during reconciliation: an older
-                    // partial sync may have advanced its cursor while a local row was absent.
-                    // The batched syncId lookup above makes importing a missing own row safe.
+                    // Match V22: a device never downloads its own cloud rows. Its local Room
+                    // history is authoritative; cloud reconciliation imports only other devices.
                     val syncId = row.getString("sync_id")
-                    if (syncId in existingIds) continue
+                    if (row.getString("device_key") == deviceKey || syncId in existingIds) continue
 
                     val playedAt = parseServerInstant(row.getString("played_at")).toEpochMilli()
                     // Reconstruct the original play's wall-clock time. Legacy rows have
