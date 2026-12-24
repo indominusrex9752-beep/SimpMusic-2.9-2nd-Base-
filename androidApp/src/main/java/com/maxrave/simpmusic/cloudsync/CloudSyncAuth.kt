@@ -7,7 +7,20 @@ import io.github.jan.supabase.auth.FlowType
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.handleDeeplinks
 import io.github.jan.supabase.auth.providers.Google
+import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 
 /**
  * V23-only Supabase authentication boundary.
@@ -32,6 +45,9 @@ class CloudSyncAuth {
                 scheme = CALLBACK_SCHEME
                 host = CALLBACK_HOST
                 flowType = FlowType.PKCE
+            }
+            install(Realtime) {
+                accessToken = { auth.currentSessionOrNull()?.accessToken }
             }
         }
     }
@@ -64,6 +80,46 @@ class CloudSyncAuth {
         return CloudCredentials(userId, session.accessToken)
     }
 
+    /**
+     * Mirrors V22: subscribe to this account's playback inserts and enqueue a catch-up
+     * sync whenever the realtime socket reconnects.
+     */
+    suspend fun observePlaybackChanges(onPlaybackInserted: () -> Unit) {
+        if (!isConfigured) return
+        client.auth.sessionStatus.collectLatest { sessionStatus ->
+            val session = (sessionStatus as? SessionStatus.Authenticated)?.session
+                ?: return@collectLatest
+            val userId = session.user?.id ?: return@collectLatest
+            val channel = client.channel("simpcloud-playback-$userId") {}
+            val inserts = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+                table = "cloud_playback_events"
+                filter = "user_id=eq.$userId"
+            }
+
+            coroutineScope {
+                val insertJob = launch {
+                    inserts.debounce(1_000).collect { onPlaybackInserted() }
+                }
+                val reconnectJob = launch {
+                    client.realtime.status
+                        .filter { it == Realtime.Status.CONNECTED }
+                        .collect {
+                            client.realtime.setAuth()
+                            onPlaybackInserted()
+                        }
+                }
+                try {
+                    client.realtime.setAuth(session.accessToken)
+                    channel.subscribe()
+                    awaitCancellation()
+                } finally {
+                    insertJob.cancel()
+                    reconnectJob.cancel()
+                    runCatching { client.realtime.removeChannel(channel) }
+                }
+            }
+        }
+    }
     suspend fun signOut() {
         if (isConfigured) client.auth.signOut()
     }
