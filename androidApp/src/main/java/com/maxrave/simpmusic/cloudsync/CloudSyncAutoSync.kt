@@ -62,6 +62,17 @@ class CloudSyncAutoSync(context: Context) {
         )
     }
 
+    fun schedulePlaybackSync() {
+        val request = OneTimeWorkRequestBuilder<CloudSyncWorker>()
+            .setConstraints(network)
+            .build()
+        workManager.enqueueUniqueWork(
+            PLAYBACK_WORK,
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            request,
+        )
+    }
+
     fun schedulePeriodicSync() {
         val request = PeriodicWorkRequestBuilder<CloudSyncWorker>(
             PERIOD_MINUTES,
@@ -77,6 +88,7 @@ class CloudSyncAutoSync(context: Context) {
     private companion object {
         const val LAUNCH_WORK = "simpcloud_launch_sync_v23"
         const val PERIODIC_WORK = "simpcloud_periodic_sync_v23"
+        const val PLAYBACK_WORK = "simpcloud_playback_sync_v23"
         const val PERIOD_MINUTES = 15L
     }
 }
