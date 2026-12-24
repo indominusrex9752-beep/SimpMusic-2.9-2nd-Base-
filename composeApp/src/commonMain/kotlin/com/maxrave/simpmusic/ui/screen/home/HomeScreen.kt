@@ -939,22 +939,12 @@ fun HomeScreen(
                                                 style = typo().headlineMedium,
                                                 color = MaterialTheme.colorScheme.onBackground,
                                                 maxLines = 1,
-                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 1.dp, vertical = 10.dp),
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                                             )
                                             LazyRow(
-                                                modifier = Modifier.fillMaxWidth().layout { measurable, constraints ->
-                                                    val inset = 15.dp.roundToPx()
-                                                    val placeable = measurable.measure(
-                                                        constraints.copy(
-                                                            minWidth = constraints.maxWidth + inset * 2,
-                                                            maxWidth = constraints.maxWidth + inset * 2,
-                                                        ),
-                                                    )
-                                                    layout(constraints.maxWidth, placeable.height) {
-                                                        placeable.place(-inset, 0)
-                                                    }
-                                                },
-                                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                modifier = Modifier.fillMaxWidth(),
+                                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(0.dp),
                                             ) {
                                                 items(
                                                     homeYouTubePlaylists,
@@ -1094,7 +1084,7 @@ fun HomeScreen(
                                             style = typo().headlineMedium,
                                             color = MaterialTheme.colorScheme.onBackground,
                                             maxLines = 1,
-                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 1.dp, vertical = 10.dp),
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                                         )
                                         LazyRow(
                                             modifier = Modifier.fillMaxWidth().layout { measurable, constraints ->
