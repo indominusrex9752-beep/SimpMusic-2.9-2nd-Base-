@@ -939,11 +939,11 @@ fun HomeScreen(
                                                 style = typo().headlineMedium,
                                                 color = MaterialTheme.colorScheme.onBackground,
                                                 maxLines = 1,
-                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
                                             )
                                             LazyRow(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                contentPadding = PaddingValues(horizontal = 16.dp),
+                                                contentPadding = PaddingValues(horizontal = 0.dp),
                                                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                                             ) {
                                                 items(
@@ -1084,11 +1084,11 @@ fun HomeScreen(
                                             style = typo().headlineMedium,
                                             color = MaterialTheme.colorScheme.onBackground,
                                             maxLines = 1,
-                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp),
                                         )
                                         LazyRow(
                                             modifier = Modifier.fillMaxWidth(),
-                                            contentPadding = PaddingValues(horizontal = 16.dp),
+                                            contentPadding = PaddingValues(horizontal = 0.dp),
                                             horizontalArrangement = Arrangement.spacedBy(0.dp),
                                         ) {
                                             items(
