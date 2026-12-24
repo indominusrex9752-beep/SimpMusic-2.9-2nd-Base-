@@ -38,10 +38,7 @@ class CloudSyncWorker(
     }
 }
 
-/**
- * Launch + periodic background sync. Manual sync uses the same singleton service,
- * whose mutex prevents overlapping transfers with this worker.
- */
+/** V22-compatible launch, playback, realtime, and reconnect sync queue. */
 class CloudSyncAutoSync(context: Context) {
     private val workManager = WorkManager.getInstance(context.applicationContext)
     private val network = Constraints.Builder()
@@ -49,16 +46,10 @@ class CloudSyncAutoSync(context: Context) {
         .build()
 
     fun scheduleLaunchSync() {
-        val request = OneTimeWorkRequestBuilder<CloudSyncWorker>()
-            .setConstraints(network)
-            .build()
         enqueueSync()
     }
 
     fun schedulePlaybackSync() {
-        val request = OneTimeWorkRequestBuilder<CloudSyncWorker>()
-            .setConstraints(network)
-            .build()
         enqueueSync()
     }
 
