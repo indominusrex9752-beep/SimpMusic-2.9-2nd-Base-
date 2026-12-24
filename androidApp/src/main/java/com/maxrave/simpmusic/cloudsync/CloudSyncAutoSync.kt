@@ -3,17 +3,14 @@ package com.maxrave.simpmusic.cloudsync
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.CancellationException
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import java.util.concurrent.TimeUnit
 
 class CloudSyncWorker(
     context: Context,
@@ -55,40 +52,30 @@ class CloudSyncAutoSync(context: Context) {
         val request = OneTimeWorkRequestBuilder<CloudSyncWorker>()
             .setConstraints(network)
             .build()
-        workManager.enqueueUniqueWork(
-            LAUNCH_WORK,
-            ExistingWorkPolicy.KEEP,
-            request,
-        )
+        enqueueSync()
     }
 
     fun schedulePlaybackSync() {
         val request = OneTimeWorkRequestBuilder<CloudSyncWorker>()
             .setConstraints(network)
             .build()
+        enqueueSync()
+    }
+
+    fun scheduleRealtimeSync() = enqueueSync()
+
+    private fun enqueueSync() {
+        val request = OneTimeWorkRequestBuilder<CloudSyncWorker>()
+            .setConstraints(network)
+            .build()
         workManager.enqueueUniqueWork(
-            PLAYBACK_WORK,
+            SYNC_WORK,
             ExistingWorkPolicy.APPEND_OR_REPLACE,
             request,
         )
     }
 
-    fun schedulePeriodicSync() {
-        val request = PeriodicWorkRequestBuilder<CloudSyncWorker>(
-            PERIOD_MINUTES,
-            TimeUnit.MINUTES,
-        ).setConstraints(network).build()
-        workManager.enqueueUniquePeriodicWork(
-            PERIODIC_WORK,
-            ExistingPeriodicWorkPolicy.KEEP,
-            request,
-        )
-    }
-
     private companion object {
-        const val LAUNCH_WORK = "simpcloud_launch_sync_v23"
-        const val PERIODIC_WORK = "simpcloud_periodic_sync_v23"
-        const val PLAYBACK_WORK = "simpcloud_playback_sync_v23"
-        const val PERIOD_MINUTES = 15L
+        const val SYNC_WORK = "simpcloud_sync"
     }
 }
