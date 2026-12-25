@@ -1326,7 +1326,15 @@ private fun ListeningCalendarSection(
             gutter = gutter,
             trailing = stringResource(Res.string.analytics_calendar_summary, "${year.plays}", "${year.activeDays}"),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
+        val streaks = remember(year, today) { listeningStreaks(year.year, year.playsByDay, today) }
+        Text(
+            text = stringResource(Res.string.analytics_calendar_streaks, streaks.current, streaks.longest),
+            style = typo().bodySmall,
+            modifier = Modifier.padding(horizontal = gutter),
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(8.dp))
         ListeningCalendarGrid(
             year = year,
             today = today,
