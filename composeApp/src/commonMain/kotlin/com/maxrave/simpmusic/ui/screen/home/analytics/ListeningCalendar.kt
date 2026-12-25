@@ -105,6 +105,34 @@ internal fun calendarLevels(counts: Collection<Int>): (Int) -> Int {
     }
 }
 
+/** Current streak ends today, or yesterday when today has not been logged yet. */
+internal data class ListeningStreaks(val current: Int, val longest: Int)
+
+internal fun listeningStreaks(year: Int, playsByDay: Map<LocalDate, Int>, today: LocalDate): ListeningStreaks {
+    val activeDays = playsByDay.filterValues { it > 0 }.keys.sorted()
+    var longest = 0
+    var run = 0
+    var previous: LocalDate? = null
+    for (day in activeDays) {
+        run = if (previous != null && previous.daysUntil(day) == 1) run + 1 else 1
+        longest = maxOf(longest, run)
+        previous = day
+    }
+    var current = 0
+    if (today.year == year) {
+        var cursor: LocalDate? = when {
+            (playsByDay[today] ?: 0) > 0 -> today
+            (playsByDay[today.minus(DatePeriod(days = 1))] ?: 0) > 0 -> today.minus(DatePeriod(days = 1))
+            else -> null
+        }
+        while (cursor != null && (playsByDay[cursor] ?: 0) > 0) {
+            current++
+            cursor = cursor.minus(DatePeriod(days = 1))
+        }
+    }
+    return ListeningStreaks(current, longest)
+}
+
 @Composable
 private fun calendarShades(): List<Color> =
     listOf(
