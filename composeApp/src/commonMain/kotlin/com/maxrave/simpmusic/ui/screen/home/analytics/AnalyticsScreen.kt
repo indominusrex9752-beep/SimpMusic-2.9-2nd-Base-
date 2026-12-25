@@ -1329,7 +1329,7 @@ private fun ListeningCalendarSection(
         Spacer(Modifier.height(8.dp))
         val streaks = remember(year, today) { listeningStreaks(year.year, year.playsByDay, today) }
         Text(
-            text = stringResource(Res.string.analytics_calendar_streaks, streaks.current, streaks.longest),
+            text = "Current streak: ${streaks.current} days · longest: ${streaks.longest} days",
             style = typo().bodySmall,
             modifier = Modifier.padding(horizontal = gutter),
             maxLines = 1,
