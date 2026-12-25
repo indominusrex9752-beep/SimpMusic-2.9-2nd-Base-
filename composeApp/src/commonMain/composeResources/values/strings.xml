@@ -1392,6 +1392,7 @@
         <item quantity="other">Looking up genres for %1$d songs…</item>
     </plurals>
     <string name="analytics_sessions">Listening sessions</string>
+    <string name="analytics_calendar_streaks">Current streak: %1$d days · longest: %2$d days</string>
     <string name="analytics_longest_session">Longest session</string>
     <string name="custom_range">Custom range…</string>
     <string name="analytics_custom">Custom</string>
