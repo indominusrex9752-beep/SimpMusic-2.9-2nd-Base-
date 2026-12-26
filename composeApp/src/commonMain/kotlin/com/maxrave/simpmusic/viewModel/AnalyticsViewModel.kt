@@ -362,19 +362,27 @@ class AnalyticsViewModel(
             analyticsRepository
                 .queryTopPlayedSongsInRange(startTimestamp = start, endTimestamp = end)
                 .collect { topPlayedTracks ->
-                    topPlayedTracks
-                        .mapNotNull {
-                            val song =
-                                songRepository.getSongById(it.videoId).lastOrNull()
-                                    ?: analyticsSongMetadataCache[it.videoId]
-                                    ?: songRepository.getSongMetadataForAnalytics(it.videoId)?.also {
-                                        analyticsSongMetadataCache[it.videoId] = it
-                                    }
-                                    ?: return@mapNotNull null
-                            it to song
-                        }.let { pairs ->
-                            _analyticsUIState.update { it.copy(topTracks = LocalResource.Success(pairs)) }
+                    // Release the header immediately when the database query returns. Metadata for
+                    // synced tracks may require network requests; resolving those before publishing
+                    // Success kept the entire Insights header in its loading state (and hid the
+                    // empty-period layout) while one or more YouTube lookups were pending.
+                    val resolvedTracks = mutableListOf<Pair<TopPlayedTracks, SongEntity>>()
+                    _analyticsUIState.update {
+                        it.copy(topTracks = LocalResource.Success(emptyList()))
+                    }
+                    for (playedTrack in topPlayedTracks) {
+                        val song =
+                            songRepository.getSongById(playedTrack.videoId).lastOrNull()
+                                ?: analyticsSongMetadataCache[playedTrack.videoId]
+                                ?: songRepository.getSongMetadataForAnalytics(playedTrack.videoId)?.also {
+                                    analyticsSongMetadataCache[playedTrack.videoId] = it
+                                }
+                                ?: continue
+                        resolvedTracks += playedTrack to song
+                        _analyticsUIState.update {
+                            it.copy(topTracks = LocalResource.Success(resolvedTracks.toList()))
                         }
+                    }
                 }
         }
     }
