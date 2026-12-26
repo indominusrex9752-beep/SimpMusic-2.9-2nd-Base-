@@ -275,7 +275,7 @@ fun AnalyticsScreen(
     // The last colour that actually resolved, faded on change (see UIExt.rememberPaletteColor).
     // Reading paletteState.palette straight would paint the page black for the whole duration of
     // every generate(), because null is what it reads until the result is Success.
-    val pageBackground = rememberPaletteColor(paletteState.palette)
+    val pageBackground = rememberPaletteColor(paletteState.palette, fallback = MaterialTheme.colorScheme.background)
 
     if (showSelectionSheet) {
         val selectedIds = selectionState.selected.toList()
