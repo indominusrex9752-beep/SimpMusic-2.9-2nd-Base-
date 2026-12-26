@@ -362,7 +362,10 @@ class AnalyticsViewModel(
                 .collect { topPlayedTracks ->
                     topPlayedTracks
                         .mapNotNull {
-                            val song = songRepository.getSongById(it.videoId).lastOrNull() ?: return@mapNotNull null
+                            val song =
+                                songRepository.getSongById(it.videoId).lastOrNull()
+                                    ?: songRepository.getSongMetadataForAnalytics(it.videoId)
+                                    ?: return@mapNotNull null
                             it to song
                         }.let { pairs ->
                             _analyticsUIState.update { it.copy(topTracks = LocalResource.Success(pairs)) }
