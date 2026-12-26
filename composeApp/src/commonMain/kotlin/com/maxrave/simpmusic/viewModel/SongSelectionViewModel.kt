@@ -122,7 +122,9 @@ class SongSelectionViewModel(
             val toAdd = songsOf(videoIds).filterNot { already.contains(it.videoId) }
             if (toAdd.isEmpty()) return@launch
             var added = 0
-            toAdd.forEach { song ->
+            // The repository prepends each new song, so add a selected batch in reverse
+            // to preserve the order in which the user selected the songs.
+            toAdd.asReversed().forEach { song ->
                 localPlaylistRepository
                     .addTrackToLocalPlaylist(
                         id = playlistId,
