@@ -69,6 +69,8 @@ class AnalyticsViewModel(
     // quickly and the first load could land after the second and overwrite it, putting the wrong
     // period's list on screen. Replacing the job makes the latest request the only one that writes.
     private var topTracksJob: Job? = null
+    // Successful metadata lookups are kept for this ViewModel lifetime to avoid repeat requests across ranges.
+    private val analyticsSongMetadataCache = mutableMapOf<String, SongEntity>()
     private var topArtistsJob: Job? = null
     private var topAlbumsJob: Job? = null
     private var listeningYearJob: Job? = null
@@ -364,7 +366,10 @@ class AnalyticsViewModel(
                         .mapNotNull {
                             val song =
                                 songRepository.getSongById(it.videoId).lastOrNull()
-                                    ?: songRepository.getSongMetadataForAnalytics(it.videoId)
+                                    ?: analyticsSongMetadataCache[it.videoId]
+                                    ?: songRepository.getSongMetadataForAnalytics(it.videoId)?.also {
+                                        analyticsSongMetadataCache[it.videoId] = it
+                                    }
                                     ?: return@mapNotNull null
                             it to song
                         }.let { pairs ->
